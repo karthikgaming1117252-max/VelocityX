@@ -329,11 +329,19 @@ async function handleTelegramUpdate(update) {
   const nowSec = Math.floor(Date.now() / 1000);
   const messageId = msg.message_id || Date.now();
   const itemId = `vx_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
+  const replyBaseUrl = PUBLIC_BASE_URL || 'https://velocityx-ymxi.onrender.com';
+
+  const makeDirectLink = () => {
+    const exp = nowSec + FILE_URL_TTL_SEC;
+    const sig = signFileAccess(itemId, tgUserId, exp);
+    return `${replyBaseUrl}/file/${encodeURIComponent(itemId)}?u=${encodeURIComponent(tgUserId)}&exp=${exp}&sig=${sig}`;
+  };
 
   if (msg.video && msg.video.file_id) {
     const size = Number(msg.video.file_size || -1);
     const mime = msg.video.mime_type || 'video/mp4';
     const rawName = msg.video.file_name || `velocity_video_${messageId}.mp4`;
+    const overLimit = IS_STANDARD_TG_API && size > STANDARD_MAX_BYTES;
     addInboxItem(tgUserId, {
       id: itemId,
       kind: 'VIDEO',
@@ -343,12 +351,19 @@ async function handleTelegramUpdate(update) {
       mimeType: mime,
       fileId: msg.video.file_id,
       timestampSec: nowSec,
-      exceedsStandardLimit: IS_STANDARD_TG_API && size > STANDARD_MAX_BYTES
+      exceedsStandardLimit: overLimit
     });
-    const limitNote = IS_STANDARD_TG_API && size > STANDARD_MAX_BYTES
-      ? '\nNote: This file is over Telegram\'s 20 MB hosted Bot API limit. Self-host Local Bot API Server for up to 2 GB or send a direct link.'
-      : '';
-    await sendTelegramReply(chatId, `Added to your Velocity X Inbox! Open the app to Watch or Download.${limitNote}`);
+    if (overLimit) {
+      await sendTelegramReply(
+        chatId,
+        'Added to your Velocity X Inbox.\nNote: This video is over Telegram\'s 20 MB free Bot API limit. For big files (up to 2 GB), self-host Local Bot API Server or send a direct HTTP/HTTPS link.'
+      );
+    } else {
+      await sendTelegramReply(
+        chatId,
+        `Ready for Velocity X!\n\nDirect Download Link (paste in Velocity X):\n${makeDirectLink()}\n\nAlso added to your Velocity X Bot Inbox.`
+      );
+    }
     return;
   }
 
@@ -356,6 +371,7 @@ async function handleTelegramUpdate(update) {
     const size = Number(msg.document.file_size || -1);
     const mime = msg.document.mime_type || 'application/octet-stream';
     const rawName = msg.document.file_name || `velocity_file_${messageId}${guessExtFromMime(mime)}`;
+    const overLimit = IS_STANDARD_TG_API && size > STANDARD_MAX_BYTES;
     addInboxItem(tgUserId, {
       id: itemId,
       kind: 'DOCUMENT',
@@ -365,12 +381,19 @@ async function handleTelegramUpdate(update) {
       mimeType: mime,
       fileId: msg.document.file_id,
       timestampSec: nowSec,
-      exceedsStandardLimit: IS_STANDARD_TG_API && size > STANDARD_MAX_BYTES
+      exceedsStandardLimit: overLimit
     });
-    const limitNote = IS_STANDARD_TG_API && size > STANDARD_MAX_BYTES
-      ? '\nNote: This file is over Telegram\'s 20 MB hosted Bot API limit.'
-      : '';
-    await sendTelegramReply(chatId, `Added to your Velocity X Inbox! Open the app to Download at TURBO speed.${limitNote}`);
+    if (overLimit) {
+      await sendTelegramReply(
+        chatId,
+        'Added to your Velocity X Inbox.\nNote: This file is over Telegram\'s 20 MB free Bot API limit.'
+      );
+    } else {
+      await sendTelegramReply(
+        chatId,
+        `Ready for Velocity X!\n\nDirect Download Link (paste in Velocity X):\n${makeDirectLink()}\n\nAlso added to your Velocity X Bot Inbox.`
+      );
+    }
     return;
   }
 
@@ -378,6 +401,7 @@ async function handleTelegramUpdate(update) {
     const size = Number(msg.audio.file_size || -1);
     const mime = msg.audio.mime_type || 'audio/mpeg';
     const rawName = msg.audio.file_name || `${msg.audio.title || `velocity_audio_${messageId}`}.mp3`;
+    const overLimit = IS_STANDARD_TG_API && size > STANDARD_MAX_BYTES;
     addInboxItem(tgUserId, {
       id: itemId,
       kind: 'AUDIO',
@@ -387,9 +411,16 @@ async function handleTelegramUpdate(update) {
       mimeType: mime,
       fileId: msg.audio.file_id,
       timestampSec: nowSec,
-      exceedsStandardLimit: IS_STANDARD_TG_API && size > STANDARD_MAX_BYTES
+      exceedsStandardLimit: overLimit
     });
-    await sendTelegramReply(chatId, 'Audio added to your Velocity X Inbox!');
+    if (overLimit) {
+      await sendTelegramReply(chatId, 'Audio added to your Velocity X Inbox. (Over Telegram\'s 20 MB free Bot API limit.)');
+    } else {
+      await sendTelegramReply(
+        chatId,
+        `Ready for Velocity X!\n\nDirect Download Link:\n${makeDirectLink()}`
+      );
+    }
     return;
   }
 
