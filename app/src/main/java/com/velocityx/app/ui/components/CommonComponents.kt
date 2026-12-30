@@ -317,8 +317,9 @@ fun ChunkMapVisualizer(
 @Composable
 fun AddDownloadDialog(
     initialUrl: String = "",
-    defaultMode: EngineMode = EngineMode.AUTO,
+    defaultMode: EngineMode = EngineMode.TURBO,
     onDismiss: () -> Unit,
+    onOpenInBrowser: (String) -> Unit = {},
     onAdd: (url: String, fileName: String?, mode: EngineMode, priority: DownloadPriority, sha256: String?) -> Unit
 ) {
     val clipboard = LocalClipboardManager.current
@@ -328,6 +329,10 @@ fun AddDownloadDialog(
     var mode by remember(defaultMode) { mutableStateOf(defaultMode) }
     var priority by remember { mutableStateOf(DownloadPriority.NORMAL) }
     var error by remember { mutableStateOf<String?>(null) }
+
+    val inspection = remember(url) {
+        if (url.isBlank()) null else com.velocityx.app.core.engine.MediaUrlInspector.inspect(url)
+    }
 
     val fieldColors = OutlinedTextFieldDefaults.colors(
         focusedBorderColor = VelocityColors.ElectricBlue,
@@ -357,7 +362,7 @@ fun AddDownloadDialog(
                         url = it
                         error = null
                     },
-                    label = { Text("HTTP / HTTPS URL") },
+                    label = { Text("HTTP / HTTPS / .m3u8 URL") },
                     singleLine = true,
                     colors = fieldColors,
                     trailingIcon = {
@@ -377,6 +382,19 @@ fun AddDownloadDialog(
                     },
                     modifier = Modifier.fillMaxWidth()
                 )
+                if (inspection?.kind == com.velocityx.app.core.engine.UrlKind.HLS_STREAM) {
+                    Text(
+                        text = "HLS (.m3u8) stream detected — non-DRM segments will download in parallel and merge.",
+                        color = VelocityColors.ElectricBlueLight,
+                        fontSize = 11.sp
+                    )
+                } else if (inspection?.kind == com.velocityx.app.core.engine.UrlKind.SOCIAL_PLATFORM_PAGE) {
+                    Text(
+                        text = inspection.message ?: "This is a webpage link, not a direct video file.",
+                        color = VelocityColors.Warning,
+                        fontSize = 11.sp
+                    )
+                }
                 OutlinedTextField(
                     value = fileName,
                     onValueChange = { fileName = it },
@@ -435,23 +453,37 @@ fun AddDownloadDialog(
             }
         },
         confirmButton = {
-            Button(
-                onClick = {
-                    val validUrl = SecurityUtils.validateDownloadUrl(url)
-                    if (validUrl.isFailure) {
-                        error = validUrl.exceptionOrNull()?.message ?: "Invalid URL"
-                        return@Button
-                    }
-                    val cleanHash = sha256.trim().takeIf { it.isNotEmpty() }
-                    if (cleanHash != null && !SecurityUtils.isValidSha256(cleanHash)) {
-                        error = "SHA-256 must be 64 hex characters"
-                        return@Button
-                    }
-                    onAdd(validUrl.getOrThrow(), fileName.trim().ifBlank { null }, mode, priority, cleanHash)
-                },
-                colors = ButtonDefaults.buttonColors(containerColor = VelocityColors.ElectricBlue)
-            ) {
-                Text("Start Download", color = Color(0xFF031326), fontWeight = FontWeight.Bold)
+            if (inspection?.kind == com.velocityx.app.core.engine.UrlKind.SOCIAL_PLATFORM_PAGE) {
+                Button(
+                    onClick = {
+                        val validUrl = SecurityUtils.validateDownloadUrl(url)
+                        if (validUrl.isSuccess) {
+                            onOpenInBrowser(validUrl.getOrThrow())
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = VelocityColors.ElectricBlue)
+                ) {
+                    Text("Open in Browser", color = Color(0xFF031326), fontWeight = FontWeight.Bold)
+                }
+            } else {
+                Button(
+                    onClick = {
+                        val validUrl = SecurityUtils.validateDownloadUrl(url)
+                        if (validUrl.isFailure) {
+                            error = validUrl.exceptionOrNull()?.message ?: "Invalid URL"
+                            return@Button
+                        }
+                        val cleanHash = sha256.trim().takeIf { it.isNotEmpty() }
+                        if (cleanHash != null && !SecurityUtils.isValidSha256(cleanHash)) {
+                            error = "SHA-256 must be 64 hex characters"
+                            return@Button
+                        }
+                        onAdd(validUrl.getOrThrow(), fileName.trim().ifBlank { null }, mode, priority, cleanHash)
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = VelocityColors.ElectricBlue)
+                ) {
+                    Text("Start Download", color = Color(0xFF031326), fontWeight = FontWeight.Bold)
+                }
             }
         },
         dismissButton = {

@@ -96,6 +96,8 @@ fun BrowserScreen(
     bookmarks: List<BookmarkItem>,
     history: List<BrowserHistoryItem>,
     safeBrowsingEnabled: Boolean,
+    externalUrlToOpen: String? = null,
+    onConsumeExternalUrl: () -> Unit = {},
     onToggleBookmark: (url: String, title: String) -> Unit,
     onRecordHistory: (url: String, title: String) -> Unit,
     onEnqueueDownload: (url: String, fileName: String?, referer: String?, cookieHeader: String?, userAgent: String?) -> Unit
@@ -110,9 +112,25 @@ fun BrowserScreen(
     val activeTab = tabs.firstOrNull { it.id == activeTabId } ?: tabs.first()
     var addressInput by remember(activeTab.id, activeTab.url) { mutableStateOf(activeTab.url) }
     var detectedDownload by remember { mutableStateOf<DetectedDownload?>(null) }
+    val detectedMediaUrls = remember { mutableStateListOf<String>() }
+    var showMediaSheet by remember { mutableStateOf(false) }
     var showBookmarksDialog by remember { mutableStateOf(false) }
     var showHistoryDialog by remember { mutableStateOf(false) }
     val isBookmarked = bookmarks.any { it.url == activeTab.url }
+
+    androidx.compose.runtime.LaunchedEffect(externalUrlToOpen) {
+        if (!externalUrlToOpen.isNullOrBlank()) {
+            val view = webViews[activeTab.id]
+            if (view != null) {
+                view.loadUrl(externalUrlToOpen)
+            } else {
+                val idx = tabs.indexOfFirst { it.id == activeTab.id }
+                if (idx >= 0) tabs[idx] = tabs[idx].copy(url = externalUrlToOpen)
+            }
+            addressInput = externalUrlToOpen
+            onConsumeExternalUrl()
+        }
+    }
 
     fun normalizeInput(raw: String): String {
         val trimmed = raw.trim()
@@ -154,6 +172,23 @@ fun BrowserScreen(
                             return true // Block unsafe schemes like file://, javascript://, intent://
                         }
                         return false
+                    }
+
+                    override fun shouldInterceptRequest(
+                        view: WebView?,
+                        request: WebResourceRequest?
+                    ): android.webkit.WebResourceResponse? {
+                        val reqUrl = request?.url?.toString()
+                        if (reqUrl != null &&
+                            com.velocityx.app.core.engine.MediaUrlInspector.isDirectMediaUrl(reqUrl)
+                        ) {
+                            view?.post {
+                                if (reqUrl !in detectedMediaUrls && detectedMediaUrls.size < 25) {
+                                    detectedMediaUrls.add(0, reqUrl)
+                                }
+                            }
+                        }
+                        return super.shouldInterceptRequest(view, request)
                     }
 
                     override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
@@ -395,6 +430,19 @@ fun BrowserScreen(
             ) {
                 Icon(Icons.Rounded.History, contentDescription = "History", tint = VelocityColors.TextSecondary, modifier = Modifier.size(17.dp))
             }
+            if (detectedMediaUrls.isNotEmpty()) {
+                IconButton(
+                    onClick = { showMediaSheet = true },
+                    modifier = Modifier.size(34.dp)
+                ) {
+                    Icon(
+                        Icons.Rounded.Download,
+                        contentDescription = "Detected Media",
+                        tint = VelocityColors.ElectricBlueLight,
+                        modifier = Modifier.size(19.dp)
+                    )
+                }
+            }
         }
 
         if (activeTab.isLoading && activeTab.progress in 1..99) {
@@ -523,6 +571,59 @@ fun BrowserScreen(
             },
             confirmButton = {
                 TextButton(onClick = { showHistoryDialog = false }) {
+                    Text("Close", color = VelocityColors.ElectricBlueLight)
+                }
+            }
+        )
+    }
+
+    if (showMediaSheet) {
+        AlertDialog(
+            onDismissRequest = { showMediaSheet = false },
+            containerColor = VelocityColors.Surface,
+            title = { Text("Detected Media (${detectedMediaUrls.size})", style = MaterialTheme.typography.titleMedium) },
+            text = {
+                if (detectedMediaUrls.isEmpty()) {
+                    Text("No direct media URLs detected yet.", color = VelocityColors.TextSecondary, fontSize = 13.sp)
+                } else {
+                    LazyColumn(modifier = Modifier.height(260.dp)) {
+                        items(detectedMediaUrls, key = { it }) { mediaUrl ->
+                            val label = SecurityUtils.inferFileNameFromUrl(mediaUrl)
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        val cookies = runCatching {
+                                            android.webkit.CookieManager.getInstance().getCookie(mediaUrl)
+                                        }.getOrNull()
+                                        onEnqueueDownload(
+                                            mediaUrl,
+                                            label,
+                                            activeTab.url,
+                                            cookies,
+                                            webViews[activeTab.id]?.settings?.userAgentString
+                                        )
+                                        showMediaSheet = false
+                                    }
+                                    .padding(vertical = 8.dp)
+                            ) {
+                                Text(label, fontSize = 13.sp, color = VelocityColors.ElectricBlueLight, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(mediaUrl, fontSize = 10.sp, color = VelocityColors.TextMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    detectedMediaUrls.clear()
+                    showMediaSheet = false
+                }) {
+                    Text("Clear", color = VelocityColors.TextSecondary)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showMediaSheet = false }) {
                     Text("Close", color = VelocityColors.ElectricBlueLight)
                 }
             }

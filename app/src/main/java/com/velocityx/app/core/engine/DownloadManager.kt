@@ -51,11 +51,16 @@ class DownloadManager(
     val downloadsDir: File = (context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
         ?: File(context.filesDir, "downloads")).apply { mkdirs() }
 
+    private val httpClient = HttpClientProvider.createClient()
     private val turboEngine = TurboEngine()
     private val engine = DownloadEngine(
-        client = HttpClientProvider.createClient(),
+        client = httpClient,
         chunksRootDir = chunksDir,
         turboEngine = turboEngine
+    )
+    private val hlsDownloader = HlsDownloader(
+        client = httpClient,
+        chunksRootDir = chunksDir
     )
 
     private val _downloads = MutableStateFlow<List<DownloadItem>>(emptyList())
@@ -254,6 +259,10 @@ class DownloadManager(
     ): Result<DownloadItem> {
         val validUrl = SecurityUtils.validateDownloadUrl(rawUrl).getOrElse {
             return Result.failure(it)
+        }
+        val inspection = MediaUrlInspector.inspect(validUrl)
+        if (inspection.kind == UrlKind.SOCIAL_PLATFORM_PAGE) {
+            return Result.failure(IllegalArgumentException(inspection.message ?: "Webpage URL cannot be downloaded directly"))
         }
         val cleanHash = expectedSha256?.trim()?.takeIf { it.isNotEmpty() }
         if (cleanHash != null && !SecurityUtils.isValidSha256(cleanHash)) {
@@ -479,25 +488,28 @@ class DownloadManager(
     private fun startDownloadJob(item: DownloadItem) {
         val job = scope.launch {
             try {
-                engine.execute(
-                    initialItem = item,
-                    callbacks = object : EngineCallbacks {
-                        override fun onUpdate(item: DownloadItem) {
-                            _downloads.update { list ->
-                                list.map { existing -> if (existing.id == item.id) item else existing }
-                            }
+                val callbacks = object : EngineCallbacks {
+                    override fun onUpdate(item: DownloadItem) {
+                        _downloads.update { list ->
+                            list.map { existing -> if (existing.id == item.id) item else existing }
                         }
-
-                        override suspend fun onPersist(item: DownloadItem) {
-                            persistItem(item)
-                        }
-
-                        override fun currentNetwork(): NetworkSnapshot = networkMonitor.snapshot.value
-                        override fun maxConnectionsPerDownload(): Int = effectiveMaxConnections(item.mode)
-                        override fun batteryAwareThrottle(): Boolean = settingsRepository.settings.value.batteryAwareThrottle
-                        override fun userAgent(): String = settingsRepository.settings.value.customUserAgent
                     }
-                )
+
+                    override suspend fun onPersist(item: DownloadItem) {
+                        persistItem(item)
+                    }
+
+                    override fun currentNetwork(): NetworkSnapshot = networkMonitor.snapshot.value
+                    override fun maxConnectionsPerDownload(): Int = effectiveMaxConnections(item.mode)
+                    override fun batteryAwareThrottle(): Boolean = settingsRepository.settings.value.batteryAwareThrottle
+                    override fun userAgent(): String = settingsRepository.settings.value.customUserAgent
+                }
+
+                if (MediaUrlInspector.inspect(item.url).kind == UrlKind.HLS_STREAM) {
+                    hlsDownloader.execute(item, callbacks)
+                } else {
+                    engine.execute(item, callbacks)
+                }
             } finally {
                 activeJobs.remove(item.id)
                 refreshForegroundService()

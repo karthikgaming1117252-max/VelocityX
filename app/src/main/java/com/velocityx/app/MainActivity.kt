@@ -158,6 +158,7 @@ private fun VelocityXRoot(
     var selectedTab by remember { mutableStateOf(VelocityTab.HOME) }
     var showAddDialog by remember { mutableStateOf(false) }
     var prefillUrl by remember { mutableStateOf("") }
+    var browserLaunchUrl by remember { mutableStateOf<String?>(null) }
 
     var hasNotifPermission by remember {
         mutableStateOf(
@@ -249,6 +250,8 @@ private fun VelocityXRoot(
                     bookmarks = bookmarks,
                     history = browserHistory,
                     safeBrowsingEnabled = settings.safeBrowsingEnabled,
+                    externalUrlToOpen = browserLaunchUrl,
+                    onConsumeExternalUrl = { browserLaunchUrl = null },
                     onToggleBookmark = { url, title ->
                         scope.launch {
                             if (bookmarks.any { it.url == url }) {
@@ -370,6 +373,11 @@ private fun VelocityXRoot(
             initialUrl = prefillUrl,
             defaultMode = settings.defaultMode,
             onDismiss = { showAddDialog = false },
+            onOpenInBrowser = { targetUrl ->
+                showAddDialog = false
+                browserLaunchUrl = targetUrl
+                selectedTab = VelocityTab.BROWSER
+            },
             onAdd = { url, fileName, mode, priority, sha256 ->
                 showAddDialog = false
                 app.downloadManager.enqueueDownload(
