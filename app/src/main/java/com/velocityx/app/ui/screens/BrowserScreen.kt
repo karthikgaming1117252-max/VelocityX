@@ -96,6 +96,9 @@ fun BrowserScreen(
     bookmarks: List<BookmarkItem>,
     history: List<BrowserHistoryItem>,
     safeBrowsingEnabled: Boolean,
+    adBlockerEnabled: Boolean = true,
+    adBlockAllowlist: Set<String> = emptySet(),
+    onToggleAdBlockForSite: (String) -> Unit = {},
     externalUrlToOpen: String? = null,
     onConsumeExternalUrl: () -> Unit = {},
     onToggleBookmark: (url: String, title: String) -> Unit,
@@ -113,10 +116,13 @@ fun BrowserScreen(
     var addressInput by remember(activeTab.id, activeTab.url) { mutableStateOf(activeTab.url) }
     var detectedDownload by remember { mutableStateOf<DetectedDownload?>(null) }
     val detectedMediaUrls = remember { mutableStateListOf<String>() }
+    var blockedAdsCount by remember(activeTab.id) { mutableStateOf(0) }
     var showMediaSheet by remember { mutableStateOf(false) }
     var showBookmarksDialog by remember { mutableStateOf(false) }
     var showHistoryDialog by remember { mutableStateOf(false) }
     val isBookmarked = bookmarks.any { it.url == activeTab.url }
+    val currentHost = remember(activeTab.url) { com.velocityx.app.core.browser.AdBlocker.extractHost(activeTab.url) }
+    val isSiteShieldActive = adBlockerEnabled && !com.velocityx.app.core.browser.AdBlocker.isSiteAllowlisted(activeTab.url, adBlockAllowlist)
 
     androidx.compose.runtime.LaunchedEffect(externalUrlToOpen) {
         if (!externalUrlToOpen.isNullOrBlank()) {
@@ -179,6 +185,21 @@ fun BrowserScreen(
                         request: WebResourceRequest?
                     ): android.webkit.WebResourceResponse? {
                         val reqUrl = request?.url?.toString()
+                        val pageUrl = activeTab.url
+                        if (com.velocityx.app.core.browser.AdBlocker.shouldBlock(
+                                requestUrl = reqUrl,
+                                pageUrl = pageUrl,
+                                globalEnabled = adBlockerEnabled,
+                                allowlist = adBlockAllowlist
+                            )
+                        ) {
+                            view?.post { blockedAdsCount++ }
+                            return android.webkit.WebResourceResponse(
+                                "text/plain",
+                                "UTF-8",
+                                java.io.ByteArrayInputStream(ByteArray(0))
+                            )
+                        }
                         if (reqUrl != null &&
                             com.velocityx.app.core.engine.MediaUrlInspector.isDirectMediaUrl(reqUrl)
                         ) {
@@ -382,6 +403,20 @@ fun BrowserScreen(
                     tint = if (activeTab.isSecure) VelocityColors.Success else VelocityColors.Warning,
                     modifier = Modifier.size(14.dp)
                 )
+                if (currentHost != null) {
+                    Spacer(Modifier.width(5.dp))
+                    Text(
+                        text = if (isSiteShieldActive) {
+                            if (blockedAdsCount > 0) "🛡$blockedAdsCount" else "🛡"
+                        } else "⊘",
+                        fontSize = 11.sp,
+                        color = if (isSiteShieldActive) VelocityColors.ElectricBlueLight else VelocityColors.TextMuted,
+                        modifier = Modifier.clickable {
+                            onToggleAdBlockForSite(currentHost)
+                            webViews[activeTab.id]?.reload()
+                        }
+                    )
+                }
                 Spacer(Modifier.width(6.dp))
                 BasicTextField(
                     value = addressInput,

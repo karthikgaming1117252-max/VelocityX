@@ -15,6 +15,11 @@ class SettingsRepository(context: Context) {
 
     private fun loadSettings(): AppSettings {
         val modeName = prefs.getString("default_mode", EngineMode.TURBO.name) ?: EngineMode.TURBO.name
+        val allowlist = prefs.getStringSet("ad_block_allowlist", emptySet())
+            ?.map { it.trim().lowercase() }
+            ?.filter { it.isNotEmpty() }
+            ?.toSet()
+            ?: emptySet()
         return AppSettings(
             defaultMode = runCatching { EngineMode.valueOf(modeName) }.getOrDefault(EngineMode.TURBO),
             maxConnectionsPerDownload = prefs.getInt("max_connections", 48).coerceIn(1, 64),
@@ -23,11 +28,15 @@ class SettingsRepository(context: Context) {
             customConcurrentLimit = prefs.getInt("custom_concurrent", 3).coerceIn(1, 8),
             wifiOnly = prefs.getBoolean("wifi_only", false),
             allowMobileData = prefs.getBoolean("allow_mobile_data", true),
+            chargingOnly = prefs.getBoolean("charging_only", false),
+            speedLimitKbps = prefs.getInt("speed_limit_kbps", 0).coerceIn(0, 51_200),
             autoResumeOnReconnect = prefs.getBoolean("auto_resume", true),
             batteryAwareThrottle = prefs.getBoolean("battery_throttle", false),
             safeBrowsingEnabled = prefs.getBoolean("safe_browsing", true),
-            customUserAgent = prefs.getString("user_agent", "VelocityX/2.9 (Android)")
-                ?.ifBlank { "VelocityX/2.9 (Android)" } ?: "VelocityX/2.9 (Android)"
+            adBlockerEnabled = prefs.getBoolean("ad_blocker_enabled", true),
+            adBlockAllowlist = allowlist,
+            customUserAgent = prefs.getString("user_agent", "VelocityX/3.0 (Android)")
+                ?.ifBlank { "VelocityX/3.0 (Android)" } ?: "VelocityX/3.0 (Android)"
         )
     }
 
@@ -37,7 +46,8 @@ class SettingsRepository(context: Context) {
                 maxConnectionsPerDownload = it.maxConnectionsPerDownload.coerceIn(1, 64),
                 maxConcurrentDownloads = it.maxConcurrentDownloads.coerceIn(1, 8),
                 customConnectionLimit = it.customConnectionLimit.coerceIn(1, 64),
-                customConcurrentLimit = it.customConcurrentLimit.coerceIn(1, 8)
+                customConcurrentLimit = it.customConcurrentLimit.coerceIn(1, 8),
+                speedLimitKbps = it.speedLimitKbps.coerceIn(0, 51_200)
             )
         }
         prefs.edit()
@@ -48,9 +58,13 @@ class SettingsRepository(context: Context) {
             .putInt("custom_concurrent", next.customConcurrentLimit)
             .putBoolean("wifi_only", next.wifiOnly)
             .putBoolean("allow_mobile_data", next.allowMobileData)
+            .putBoolean("charging_only", next.chargingOnly)
+            .putInt("speed_limit_kbps", next.speedLimitKbps)
             .putBoolean("auto_resume", next.autoResumeOnReconnect)
             .putBoolean("battery_throttle", next.batteryAwareThrottle)
             .putBoolean("safe_browsing", next.safeBrowsingEnabled)
+            .putBoolean("ad_blocker_enabled", next.adBlockerEnabled)
+            .putStringSet("ad_block_allowlist", next.adBlockAllowlist)
             .putString("user_agent", next.customUserAgent)
             .apply()
         _settings.value = next

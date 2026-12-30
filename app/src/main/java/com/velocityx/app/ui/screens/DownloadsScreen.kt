@@ -82,6 +82,7 @@ fun DownloadsScreen(
     onRetry: (String) -> Unit,
     onCancel: (String) -> Unit,
     onRename: (String, String) -> Unit,
+    onSwapLink: (String, String) -> Unit = { _, _ -> },
     onOpenFile: (DownloadItem) -> Unit,
     onWatch: (DownloadItem) -> Unit = {},
     onDelete: (String, Boolean) -> Unit
@@ -89,6 +90,7 @@ fun DownloadsScreen(
     var selectedFilter by remember { mutableStateOf(DownloadFilter.ALL) }
     var expandedId by remember { mutableStateOf<String?>(null) }
     var renameTarget by remember { mutableStateOf<DownloadItem?>(null) }
+    var swapLinkTarget by remember { mutableStateOf<DownloadItem?>(null) }
     var deleteTarget by remember { mutableStateOf<DownloadItem?>(null) }
 
     val filtered = remember(downloads, selectedFilter) {
@@ -189,6 +191,7 @@ fun DownloadsScreen(
                         onRetry = { onRetry(item.id) },
                         onCancel = { onCancel(item.id) },
                         onRename = { renameTarget = item },
+                        onSwapLink = { swapLinkTarget = item },
                         onOpen = { onOpenFile(item) },
                         onWatch = { onWatch(item) },
                         onDelete = { deleteTarget = item }
@@ -198,6 +201,56 @@ fun DownloadsScreen(
 
             item { Spacer(Modifier.height(16.dp)) }
         }
+    }
+
+    // Swap Expired Link dialog
+    swapLinkTarget?.let { target ->
+        var newUrl by remember(target.id) { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = { swapLinkTarget = null },
+            containerColor = VelocityColors.Surface,
+            title = { Text("Swap Expired Link", style = MaterialTheme.typography.titleMedium) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "Paste a fresh HTTP/HTTPS link for \"${target.fileName}\" to resume from existing progress without losing downloaded data.",
+                        fontSize = 12.sp,
+                        color = VelocityColors.TextSecondary
+                    )
+                    OutlinedTextField(
+                        value = newUrl,
+                        onValueChange = { newUrl = it },
+                        label = { Text("New download URL") },
+                        singleLine = true,
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = VelocityColors.ElectricBlue,
+                            unfocusedBorderColor = VelocityColors.GlassBorder,
+                            focusedTextColor = VelocityColors.TextPrimary,
+                            unfocusedTextColor = VelocityColors.TextPrimary
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        if (newUrl.isNotBlank()) {
+                            onSwapLink(target.id, newUrl.trim())
+                            swapLinkTarget = null
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = VelocityColors.ElectricBlue)
+                ) {
+                    Text("Swap & Resume", color = Color(0xFF031326), fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { swapLinkTarget = null }) {
+                    Text("Cancel", color = VelocityColors.TextSecondary)
+                }
+            }
+        )
     }
 
     // Rename dialog
@@ -301,6 +354,7 @@ private fun DownloadDetailCard(
     onRetry: () -> Unit,
     onCancel: () -> Unit,
     onRename: () -> Unit,
+    onSwapLink: () -> Unit = {},
     onOpen: () -> Unit,
     onWatch: () -> Unit,
     onDelete: () -> Unit
@@ -443,6 +497,7 @@ private fun DownloadDetailCard(
                 }
                 item.status == DownloadStatus.PAUSED -> {
                     ActionPill(Icons.Rounded.PlayArrow, "Resume", onResume, VelocityColors.ElectricBlueLight)
+                    ActionPill(Icons.Rounded.Refresh, "Link", onSwapLink, VelocityColors.Warning)
                     if (com.velocityx.app.core.security.SecurityUtils.isPlayableMedia(item.fileName, item.mimeType)) {
                         ActionPill(Icons.Rounded.PlayArrow, "Watch", onWatch, VelocityColors.Success)
                     } else {
@@ -451,6 +506,7 @@ private fun DownloadDetailCard(
                 }
                 item.status == DownloadStatus.FAILED || item.status == DownloadStatus.CANCELED -> {
                     ActionPill(Icons.Rounded.Refresh, "Retry", onRetry, VelocityColors.ElectricBlueLight)
+                    ActionPill(Icons.Rounded.Refresh, "Swap Link", onSwapLink, VelocityColors.Warning)
                 }
                 item.status == DownloadStatus.COMPLETED -> {
                     if (com.velocityx.app.core.security.SecurityUtils.isPlayableMedia(item.fileName, item.mimeType)) {

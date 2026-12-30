@@ -46,7 +46,8 @@ interface EngineCallbacks {
 class DownloadEngine(
     private val client: OkHttpClient,
     private val chunksRootDir: File,
-    private val turboEngine: TurboEngine = TurboEngine()
+    private val turboEngine: TurboEngine = TurboEngine(),
+    private val speedLimiter: SpeedLimiter = SpeedLimiter()
 ) {
     private val capabilityAnalyser = ServerCapabilityAnalyser(client)
 
@@ -665,6 +666,7 @@ class DownloadEngine(
                                         out.write(buffer, 0, read)
                                         diskWriteNanosAccum.addAndGet((System.nanoTime() - writeStartNs).coerceAtLeast(1L))
                                         diskWriteBytesAccum.addAndGet(read.toLong())
+                                        speedLimiter.acquire(read)
 
                                         writtenForCall += read
                                         chunkSpeedWindowBytes += read
@@ -814,6 +816,7 @@ class DownloadEngine(
                         out.write(buffer, 0, read)
                         diskWriteNanosAccum.addAndGet((System.nanoTime() - writeStartNs).coerceAtLeast(1L))
                         diskWriteBytesAccum.addAndGet(read.toLong())
+                        speedLimiter.acquire(read)
 
                         totalWritten += read
                         windowBytes += read

@@ -53,10 +53,12 @@ class DownloadManager(
 
     private val httpClient = HttpClientProvider.createClient()
     private val turboEngine = TurboEngine()
+    private val speedLimiter = SpeedLimiter()
     private val engine = DownloadEngine(
         client = httpClient,
         chunksRootDir = chunksDir,
-        turboEngine = turboEngine
+        turboEngine = turboEngine,
+        speedLimiter = speedLimiter
     )
     private val hlsDownloader = HlsDownloader(
         client = httpClient,
@@ -455,12 +457,51 @@ class DownloadManager(
         scope.launch { downloadDao.clearCompleted() }
     }
 
+    /**
+     * Replaces an expired download URL while preserving all already-downloaded chunks
+     * and partial files on disk, then resumes the transfer.
+     */
+    fun replaceDownloadUrl(id: String, newRawUrl: String): Result<Unit> {
+        val validated = SecurityUtils.validateDownloadUrl(newRawUrl)
+            .getOrElse { return Result.failure(it) }
+        val existing = _downloads.value.firstOrNull { it.id == id }
+            ?: return Result.failure(IllegalArgumentException("Download not found"))
+        if (existing.status == DownloadStatus.COMPLETED) {
+            return Result.failure(IllegalStateException("Download is already completed"))
+        }
+        val wasRunning = activeJobs[id]?.isActive == true
+        activeJobs.remove(id)?.cancel()
+
+        val updated = existing.copy(
+            url = validated,
+            finalUrl = validated,
+            status = DownloadStatus.QUEUED,
+            errorMessage = null,
+            fallbackReason = "Link refreshed — resuming existing progress",
+            updatedAt = System.currentTimeMillis()
+        )
+        _downloads.update { list -> list.map { if (it.id == id) updated else it } }
+        scope.launch {
+            persistItem(updated)
+            if (wasRunning || !queuePaused.value) {
+                scheduleNextDownloads()
+            }
+        }
+        return Result.success(Unit)
+    }
+
+    fun applySpeedLimit(kbps: Int) {
+        speedLimiter.updateLimitKbps(kbps)
+    }
+
     fun canStartOnCurrentNetwork(): Boolean {
         val net = networkMonitor.snapshot.value
         val s = settingsRepository.settings.value
+        speedLimiter.updateLimitKbps(s.speedLimitKbps)
         if (!net.isConnected) return false
         if (s.wifiOnly && net.type != NetworkType.WIFI && net.type != NetworkType.ETHERNET) return false
         if (!s.allowMobileData && net.type == NetworkType.CELLULAR) return false
+        if (s.chargingOnly && !net.isCharging) return false
         return true
     }
 

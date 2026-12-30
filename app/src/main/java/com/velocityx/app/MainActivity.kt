@@ -216,6 +216,49 @@ private fun VelocityXRoot(
         hasNotifPermission = granted
     }
 
+    val exportBackupLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        if (uri != null) {
+            runCatching {
+                val json = com.velocityx.app.core.util.BackupManager.exportToJson(
+                    settings = app.settingsRepository.settings.value,
+                    downloads = app.downloadManager.downloads.value
+                )
+                context.contentResolver.openOutputStream(uri)?.use { out ->
+                    out.write(json.toByteArray(Charsets.UTF_8))
+                } ?: error("Unable to open backup file")
+            }.onSuccess {
+                Toast.makeText(context, "Backup exported successfully!", Toast.LENGTH_SHORT).show()
+            }.onFailure { err ->
+                Toast.makeText(context, err.message ?: "Backup export failed", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    val importBackupLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            runCatching {
+                val json = context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                    ?: error("Unable to read backup file")
+                com.velocityx.app.core.util.BackupManager.importFromJson(json).getOrThrow()
+            }.onSuccess { payload ->
+                app.settingsRepository.update { payload.settings }
+                app.downloadManager.applySpeedLimit(payload.settings.speedLimitKbps)
+                DownloadRecoveryWorker.schedule(context, payload.settings.wifiOnly)
+                Toast.makeText(
+                    context,
+                    "Restored settings (${payload.historyCount} download records in backup)",
+                    Toast.LENGTH_LONG
+                ).show()
+            }.onFailure { err ->
+                Toast.makeText(context, err.message ?: "Invalid backup file", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
     // Automatically open Add Download dialog when a URL arrives via Share Sheet or VIEW intent
     if (incomingUrl != null && !showAddDialog) {
         prefillUrl = incomingUrl
@@ -316,6 +359,25 @@ private fun VelocityXRoot(
                     bookmarks = bookmarks,
                     history = browserHistory,
                     safeBrowsingEnabled = settings.safeBrowsingEnabled,
+                    adBlockerEnabled = settings.adBlockerEnabled,
+                    adBlockAllowlist = settings.adBlockAllowlist,
+                    onToggleAdBlockForSite = { host ->
+                        app.settingsRepository.update { s ->
+                            val clean = host.lowercase().removePrefix("www.")
+                            val nextSet = if (clean in s.adBlockAllowlist) {
+                                s.adBlockAllowlist - clean
+                            } else {
+                                s.adBlockAllowlist + clean
+                            }
+                            s.copy(adBlockAllowlist = nextSet)
+                        }
+                        val allowed = host.lowercase().removePrefix("www.") in app.settingsRepository.settings.value.adBlockAllowlist
+                        Toast.makeText(
+                            context,
+                            if (allowed) "Ads allowed on $host" else "Ad blocker enabled on $host",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    },
                     externalUrlToOpen = browserLaunchUrl,
                     onConsumeExternalUrl = { browserLaunchUrl = null },
                     onToggleBookmark = { url, title ->
@@ -377,6 +439,15 @@ private fun VelocityXRoot(
                             Toast.makeText(context, it.message ?: "Rename failed", Toast.LENGTH_SHORT).show()
                         }
                     },
+                    onSwapLink = { id, newUrl ->
+                        app.downloadManager.replaceDownloadUrl(id, newUrl)
+                            .onSuccess {
+                                Toast.makeText(context, "Link updated — resuming progress!", Toast.LENGTH_SHORT).show()
+                            }
+                            .onFailure { err ->
+                                Toast.makeText(context, err.message ?: "Invalid URL", Toast.LENGTH_SHORT).show()
+                            }
+                    },
                     onOpenFile = onOpenCompletedFile,
                     onWatch = { item -> playingDownloadId = item.id },
                     onDelete = { id, deleteDisk -> app.downloadManager.deleteDownload(id, deleteDisk) }
@@ -410,15 +481,22 @@ private fun VelocityXRoot(
                     onUpdateSettings = { transform ->
                         val prevWifi = settings.wifiOnly
                         app.settingsRepository.update(transform)
-                        val newWifi = app.settingsRepository.settings.value.wifiOnly
-                        if (prevWifi != newWifi) {
-                            DownloadRecoveryWorker.schedule(context, newWifi)
+                        val updated = app.settingsRepository.settings.value
+                        app.downloadManager.applySpeedLimit(updated.speedLimitKbps)
+                        if (prevWifi != updated.wifiOnly) {
+                            DownloadRecoveryWorker.schedule(context, updated.wifiOnly)
                         }
                     },
                     onRequestNotificationPermission = {
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                             notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                         }
+                    },
+                    onExportBackup = {
+                        exportBackupLauncher.launch("velocityx_backup.json")
+                    },
+                    onImportBackup = {
+                        importBackupLauncher.launch(arrayOf("application/json", "*/*"))
                     },
                     onClearCompletedHistory = {
                         app.downloadManager.clearCompletedHistory()

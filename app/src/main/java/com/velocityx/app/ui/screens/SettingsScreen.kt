@@ -39,6 +39,8 @@ fun SettingsScreen(
     downloadPath: String,
     onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit,
     onRequestNotificationPermission: () -> Unit,
+    onExportBackup: () -> Unit = {},
+    onImportBackup: () -> Unit = {},
     onClearCompletedHistory: () -> Unit,
     onClearBrowserHistory: () -> Unit
 ) {
@@ -170,6 +172,40 @@ fun SettingsScreen(
                     onCheckedChange = { checked -> onUpdateSettings { it.copy(batteryAwareThrottle = checked) } }
                 )
                 SettingToggleRow(
+                    title = "Charging-Only Downloads",
+                    subtitle = "Pause queue automatically when unplugged",
+                    checked = settings.chargingOnly,
+                    onCheckedChange = { checked -> onUpdateSettings { it.copy(chargingOnly = checked) } }
+                )
+                SettingToggleRow(
+                    title = "Browser Ad & Tracker Blocker",
+                    subtitle = "Block ads, trackers & pop-ups (tap shield in Browser per site)",
+                    checked = settings.adBlockerEnabled,
+                    onCheckedChange = { checked -> onUpdateSettings { it.copy(adBlockerEnabled = checked) } }
+                )
+                Spacer(Modifier.height(6.dp))
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("Speed Limit", fontSize = 13.sp, color = VelocityColors.TextPrimary)
+                    Text(
+                        text = if (settings.speedLimitKbps <= 0) "Unlimited" else "${settings.speedLimitKbps} KB/s",
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = VelocityColors.ElectricBlueLight
+                    )
+                }
+                Slider(
+                    value = settings.speedLimitKbps.toFloat(),
+                    onValueChange = { value ->
+                        val snapped = (value.toInt() / 256) * 256
+                        onUpdateSettings { it.copy(speedLimitKbps = snapped.coerceIn(0, 20_480)) }
+                    },
+                    valueRange = 0f..20_480f,
+                    colors = SliderDefaults.colors(
+                        thumbColor = VelocityColors.ElectricBlue,
+                        activeTrackColor = VelocityColors.ElectricBlue
+                    )
+                )
+                SettingToggleRow(
                     title = "Safe Browsing Controls",
                     subtitle = "Block unsafe schemes and warn on insecure HTTP links",
                     checked = settings.safeBrowsingEnabled,
@@ -198,6 +234,35 @@ fun SettingsScreen(
                         colors = ButtonDefaults.buttonColors(containerColor = VelocityColors.ElectricBlue)
                     ) {
                         Text("Grant Permission", color = Color(0xFF031326), fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+
+        item {
+            GlassCard(modifier = Modifier.fillMaxWidth()) {
+                Text("Backup & Restore", style = MaterialTheme.typography.titleMedium)
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = "Export or restore all Velocity X settings, ad-block allowlist, and download history as a single JSON file.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = VelocityColors.TextSecondary
+                )
+                Spacer(Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                    Button(
+                        onClick = onExportBackup,
+                        modifier = Modifier.weight(1f),
+                        colors = ButtonDefaults.buttonColors(containerColor = VelocityColors.ElectricBlue)
+                    ) {
+                        Text("Export JSON", fontSize = 12.sp, color = Color(0xFF031326), fontWeight = FontWeight.Bold)
+                    }
+                    Button(
+                        onClick = onImportBackup,
+                        modifier = Modifier.weight(1f),
+                        colors = ButtonDefaults.buttonColors(containerColor = VelocityColors.SurfaceElevated)
+                    ) {
+                        Text("Restore JSON", fontSize = 12.sp, color = VelocityColors.TextPrimary)
                     }
                 }
             }

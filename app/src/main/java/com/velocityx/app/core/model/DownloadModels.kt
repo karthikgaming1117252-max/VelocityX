@@ -189,10 +189,14 @@ data class AppSettings(
     val customConcurrentLimit: Int = 3,
     val wifiOnly: Boolean = false,
     val allowMobileData: Boolean = true,
+    val chargingOnly: Boolean = false,
+    val speedLimitKbps: Int = 0, // 0 = Unlimited
     val autoResumeOnReconnect: Boolean = true,
     val batteryAwareThrottle: Boolean = false,
     val safeBrowsingEnabled: Boolean = true,
-    val customUserAgent: String = "VelocityX/2.9 (Android)"
+    val adBlockerEnabled: Boolean = true,
+    val adBlockAllowlist: Set<String> = emptySet(),
+    val customUserAgent: String = "VelocityX/3.0 (Android)"
 )
 
 data class BrowserTab(
