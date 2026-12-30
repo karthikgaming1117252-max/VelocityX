@@ -1,0 +1,7 @@
+<resources>
+    <string name="app_name">Velocity X</string>
+    <string name="channel_downloads_name">Active Downloads</string>
+    <string name="channel_downloads_desc">Persistent notifications for ongoing Velocity X downloads</string>
+    <string name="channel_completed_name">Completed Downloads</string>
+    <string name="channel_completed_desc">Alerts when downloads finish or fail</string>
+</resources>
