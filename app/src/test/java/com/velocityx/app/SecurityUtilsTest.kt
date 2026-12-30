@@ -49,6 +49,10 @@ class SecurityUtilsTest {
             "my archive.zip",
             SecurityUtils.parseContentDispositionFilename("attachment; filename*=UTF-8''my%20archive.zip")
         )
+        assertEquals(
+            "Call of Duty®_ Mobile_1.0.60.xapk",
+            SecurityUtils.parseContentDispositionFilename("attachment; filename=\"Call+of+Duty%C2%AE%3A+Mobile_1.0.60.xapk\"")
+        )
     }
 
     @Test

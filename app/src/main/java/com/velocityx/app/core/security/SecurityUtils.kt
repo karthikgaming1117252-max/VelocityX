@@ -154,7 +154,18 @@ object SecurityUtils {
             .find(header)
         if (plainMatch != null) {
             val raw = plainMatch.groupValues[1].ifEmpty { plainMatch.groupValues[2] }.trim()
-            if (raw.isNotBlank()) return sanitizeFileName(raw)
+            if (raw.isNotBlank()) {
+                val decoded = if (raw.contains('%') || raw.contains('+')) {
+                    try {
+                        URLDecoder.decode(raw, "UTF-8")
+                    } catch (_: Exception) {
+                        raw
+                    }
+                } else {
+                    raw
+                }
+                return sanitizeFileName(decoded)
+            }
         }
         return null
     }

@@ -220,8 +220,10 @@ class TurboEngine(
         lowMemoryPressure: Boolean
     ): Int {
         var cap = minOf(mode.maxCap, userMaxConnections.coerceIn(1, 32))
-        if (network.type == NetworkType.CELLULAR || network.isMetered) {
-            cap = minOf(cap, if (mode == EngineMode.TURBO || mode == EngineMode.CUSTOM) 16 else 8)
+        if ((network.type == NetworkType.CELLULAR || network.isMetered) &&
+            mode != EngineMode.TURBO && mode != EngineMode.CUSTOM
+        ) {
+            cap = minOf(cap, 8)
         }
         if (lowMemoryPressure) {
             cap = minOf(cap, 4)

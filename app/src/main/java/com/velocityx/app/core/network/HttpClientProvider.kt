@@ -48,7 +48,9 @@ object HttpClientProvider {
             .dispatcher(dispatcher)
             .connectionPool(pool)
             .socketFactory(HighThroughputSocketFactory())
-            .protocols(listOf(Protocol.HTTP_2, Protocol.HTTP_1_1))
+            // Force HTTP/1.1 so every parallel Range chunk opens its own genuine TCP socket
+            // instead of OkHttp multiplexing all 16-32 streams onto a single HTTP/2 connection.
+            .protocols(listOf(Protocol.HTTP_1_1))
             .followRedirects(true)
             .followSslRedirects(true)
             .retryOnConnectionFailure(true)
