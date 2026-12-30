@@ -215,6 +215,7 @@ fun SettingsScreen(
         }
 
         item {
+            var showDeveloperSetup by remember { mutableStateOf(false) }
             var bridgeUrlInput by remember(telegramConfig.bridgeUrl) {
                 mutableStateOf(telegramConfig.bridgeUrl)
             }
@@ -241,40 +242,47 @@ fun SettingsScreen(
                 modifier = Modifier.fillMaxWidth(),
                 borderColor = VelocityColors.ElectricBlue.copy(alpha = 0.35f)
             ) {
-                Text("Telegram Bot (Direct Bridge — No Gmail)", style = MaterialTheme.typography.titleMedium)
-                Spacer(Modifier.height(4.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("Telegram Account", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        text = if (telegramConfig.isBridgeLinked) "CONNECTED" else "NOT LINKED",
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = if (telegramConfig.isBridgeLinked) VelocityColors.Success else VelocityColors.TextMuted
+                    )
+                }
+                Spacer(Modifier.height(6.dp))
                 Text(
-                    text = "Option A (Multi-user): Paste your deployed Cloud Bridge HTTPS URL for one-tap Connect Telegram. No Gmail, no Google Drive, no bot token inside the APK.",
+                    text = if (telegramConfig.isBridgeLinked) {
+                        "Linked as ${telegramConfig.linkedUsername.ifBlank { telegramConfig.linkedFirstName }}. Send any file or link to the Velocity X bot to download at full speed."
+                    } else {
+                        "Connect your Telegram account in one tap. Send any file or link to the Velocity X bot and it appears right in your app."
+                    },
                     style = MaterialTheme.typography.bodySmall,
                     color = VelocityColors.TextSecondary
                 )
-                Spacer(Modifier.height(10.dp))
-                androidx.compose.material3.OutlinedTextField(
-                    value = bridgeUrlInput,
-                    onValueChange = { bridgeUrlInput = it },
-                    label = { Text("Cloud Bridge Server URL (HTTPS)") },
-                    singleLine = true,
-                    colors = fieldColors,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Spacer(Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    Button(
-                        onClick = {
-                            onSaveBridgeUrl(bridgeUrlInput)
-                            onConnectBridge()
-                        },
-                        modifier = Modifier.weight(1f),
-                        colors = ButtonDefaults.buttonColors(containerColor = VelocityColors.ElectricBlue)
-                    ) {
-                        Text(
-                            text = if (telegramConfig.isBridgeLinked) "Re-link Telegram" else "Connect Telegram",
-                            fontSize = 12.sp,
-                            color = Color(0xFF031326),
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                    if (telegramConfig.isBridgeLinked) {
+                if (!telegramStatusMessage.isNullOrBlank()) {
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = telegramStatusMessage,
+                        fontSize = 11.sp,
+                        color = VelocityColors.ElectricBlueLight
+                    )
+                }
+                Spacer(Modifier.height(12.dp))
+                if (telegramConfig.isBridgeLinked) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        Button(
+                            onClick = onOpenBotInbox,
+                            modifier = Modifier.weight(1f),
+                            colors = ButtonDefaults.buttonColors(containerColor = VelocityColors.ElectricBlue)
+                        ) {
+                            Text("Open Bot Inbox", fontSize = 12.sp, color = Color(0xFF031326), fontWeight = FontWeight.Bold)
+                        }
                         Button(
                             onClick = onUnlinkBridge,
                             colors = ButtonDefaults.buttonColors(containerColor = VelocityColors.SurfaceElevated)
@@ -282,74 +290,98 @@ fun SettingsScreen(
                             Text("Unlink", fontSize = 12.sp, color = VelocityColors.Danger)
                         }
                     }
-                }
-                if (telegramConfig.isBridgeLinked) {
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        text = "Connected as ${telegramConfig.linkedUsername.ifBlank { telegramConfig.linkedFirstName }}",
-                        fontSize = 11.sp,
-                        color = VelocityColors.Success
-                    )
-                }
-                Spacer(Modifier.height(14.dp))
-                Text("Advanced: Personal Bot Token Mode", style = MaterialTheme.typography.labelMedium, color = VelocityColors.TextMuted)
-                Spacer(Modifier.height(6.dp))
-                androidx.compose.material3.OutlinedTextField(
-                    value = tokenInput,
-                    onValueChange = { tokenInput = it },
-                    label = { Text("Bot Token") },
-                    singleLine = true,
-                    visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
-                    colors = fieldColors,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Spacer(Modifier.height(8.dp))
-                androidx.compose.material3.OutlinedTextField(
-                    value = userIdInput,
-                    onValueChange = { userIdInput = it },
-                    label = { Text("Allowed User ID (recommended)") },
-                    singleLine = true,
-                    colors = fieldColors,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Spacer(Modifier.height(8.dp))
-                androidx.compose.material3.OutlinedTextField(
-                    value = apiUrlInput,
-                    onValueChange = { apiUrlInput = it },
-                    label = { Text("API Server URL") },
-                    singleLine = true,
-                    colors = fieldColors,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                if (!telegramStatusMessage.isNullOrBlank()) {
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        text = telegramStatusMessage,
-                        fontSize = 11.sp,
-                        color = VelocityColors.ElectricBlueLight
-                    )
-                }
-                Spacer(Modifier.height(10.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                } else {
                     Button(
-                        onClick = {
-                            onSaveTelegramConfig(tokenInput, userIdInput, apiUrlInput)
-                            onTestTelegramBot()
-                        },
-                        modifier = Modifier.weight(1f),
+                        onClick = onConnectBridge,
+                        modifier = Modifier.fillMaxWidth(),
                         colors = ButtonDefaults.buttonColors(containerColor = VelocityColors.ElectricBlue)
                     ) {
-                        Text("Save & Test", fontSize = 12.sp, color = Color(0xFF031326), fontWeight = FontWeight.Bold)
+                        Text("Connect Telegram", fontSize = 13.sp, color = Color(0xFF031326), fontWeight = FontWeight.Bold)
                     }
+                }
+
+                Spacer(Modifier.height(10.dp))
+                androidx.compose.material3.TextButton(
+                    onClick = { showDeveloperSetup = !showDeveloperSetup },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = if (showDeveloperSetup) "Hide Developer Setup" else "Developer Setup (Server / Token)",
+                        fontSize = 11.sp,
+                        color = VelocityColors.TextMuted
+                    )
+                }
+
+                if (showDeveloperSetup) {
+                    Spacer(Modifier.height(6.dp))
+                    androidx.compose.material3.OutlinedTextField(
+                        value = bridgeUrlInput,
+                        onValueChange = { bridgeUrlInput = it },
+                        label = { Text("Server URL (HTTPS)") },
+                        singleLine = true,
+                        colors = fieldColors,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Spacer(Modifier.height(6.dp))
                     Button(
-                        onClick = {
-                            onSaveTelegramConfig(tokenInput, userIdInput, apiUrlInput)
-                            onOpenBotInbox()
-                        },
-                        modifier = Modifier.weight(1f),
+                        onClick = { onSaveBridgeUrl(bridgeUrlInput) },
+                        modifier = Modifier.fillMaxWidth(),
                         colors = ButtonDefaults.buttonColors(containerColor = VelocityColors.SurfaceElevated)
                     ) {
-                        Text("Open Inbox", fontSize = 12.sp, color = VelocityColors.TextPrimary)
+                        Text("Save Server URL", fontSize = 12.sp, color = VelocityColors.TextPrimary)
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    Text("Personal Bot Token (optional)", style = MaterialTheme.typography.labelMedium, color = VelocityColors.TextMuted)
+                    Spacer(Modifier.height(6.dp))
+                    androidx.compose.material3.OutlinedTextField(
+                        value = tokenInput,
+                        onValueChange = { tokenInput = it },
+                        label = { Text("Bot Token") },
+                        singleLine = true,
+                        visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                        colors = fieldColors,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    androidx.compose.material3.OutlinedTextField(
+                        value = userIdInput,
+                        onValueChange = { userIdInput = it },
+                        label = { Text("Allowed User ID") },
+                        singleLine = true,
+                        colors = fieldColors,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    androidx.compose.material3.OutlinedTextField(
+                        value = apiUrlInput,
+                        onValueChange = { apiUrlInput = it },
+                        label = { Text("API Server URL") },
+                        singleLine = true,
+                        colors = fieldColors,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        Button(
+                            onClick = {
+                                onSaveTelegramConfig(tokenInput, userIdInput, apiUrlInput)
+                                onTestTelegramBot()
+                            },
+                            modifier = Modifier.weight(1f),
+                            colors = ButtonDefaults.buttonColors(containerColor = VelocityColors.ElectricBlue)
+                        ) {
+                            Text("Save & Test", fontSize = 12.sp, color = Color(0xFF031326), fontWeight = FontWeight.Bold)
+                        }
+                        Button(
+                            onClick = {
+                                onSaveTelegramConfig(tokenInput, userIdInput, apiUrlInput)
+                                onOpenBotInbox()
+                            },
+                            modifier = Modifier.weight(1f),
+                            colors = ButtonDefaults.buttonColors(containerColor = VelocityColors.SurfaceElevated)
+                        ) {
+                            Text("Open Inbox", fontSize = 12.sp, color = VelocityColors.TextPrimary)
+                        }
                     }
                 }
             }

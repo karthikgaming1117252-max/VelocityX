@@ -242,15 +242,17 @@ private fun VelocityXRoot(
         ) {
             val startBridgePairing: () -> Unit = {
                 val bridge = app.telegramBotStore.config.value.bridgeUrl
-                scope.launch {
+                if (bridge.isBlank()) {
+                    telegramStatusMessage = "No server configured yet. Open Developer Setup below once to add your Cloud Bridge URL."
+                } else scope.launch {
                     isBotSyncing = true
-                    telegramStatusMessage = "Starting Telegram pairing..."
+                    telegramStatusMessage = "Opening Telegram..."
                     app.cloudBridgeClient.startPairing(bridge)
                         .onSuccess { res ->
                             app.telegramBotStore.updateConfig {
                                 it.copy(deviceToken = res.deviceToken)
                             }
-                            telegramStatusMessage = "Tap Start in @${res.botUsername}, then tap 'I Pressed Start'."
+                            telegramStatusMessage = "Tap Start in @${res.botUsername}, then return and tap 'I Pressed Start'."
                             runCatching {
                                 val tgIntent = Intent(Intent.ACTION_VIEW, android.net.Uri.parse(res.deepLink))
                                 context.startActivity(tgIntent)
@@ -259,7 +261,7 @@ private fun VelocityXRoot(
                             }
                         }
                         .onFailure { err ->
-                            telegramStatusMessage = err.message ?: "Could not reach Cloud Bridge server"
+                            telegramStatusMessage = err.message ?: "Could not reach server"
                         }
                     isBotSyncing = false
                 }

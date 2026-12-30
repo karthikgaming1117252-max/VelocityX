@@ -194,19 +194,22 @@ fun BotInboxScreen(
                         Text("Connect Telegram", style = MaterialTheme.typography.titleMedium)
                         Spacer(Modifier.height(6.dp))
                         Text(
-                            text = "No Gmail or Google Drive needed!\n\n" +
-                                "• Recommended (Multi-user): Enter your Cloud Bridge URL in Settings → one-tap Connect Telegram.\n" +
-                                "• Personal Mode: Paste your own @BotFather token in Settings.",
+                            text = "Link your Telegram account once to send files or links to the Velocity X bot and watch or download them at full speed.",
                             style = MaterialTheme.typography.bodySmall,
                             color = VelocityColors.TextSecondary
                         )
+                        if (!statusMessage.isNullOrBlank()) {
+                            Spacer(Modifier.height(8.dp))
+                            Text(statusMessage, fontSize = 11.sp, color = VelocityColors.ElectricBlueLight)
+                        }
                         Spacer(Modifier.height(12.dp))
                         Button(
                             onClick = onOpenSettings,
+                            modifier = Modifier.fillMaxWidth(),
                             colors = ButtonDefaults.buttonColors(containerColor = VelocityColors.ElectricBlue),
                             shape = RoundedCornerShape(10.dp)
                         ) {
-                            Text("Open Bot Settings", color = Color(0xFF031326), fontWeight = FontWeight.Bold)
+                            Text("Connect in Settings", color = Color(0xFF031326), fontWeight = FontWeight.Bold)
                         }
                     }
                 }

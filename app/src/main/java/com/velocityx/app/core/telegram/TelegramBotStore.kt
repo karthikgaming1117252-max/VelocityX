@@ -22,6 +22,8 @@ class TelegramBotStore(context: Context) {
     val inbox: StateFlow<List<TelegramInboxItem>> = _inbox.asStateFlow()
 
     private fun loadConfig(): TelegramBotConfig {
+        val defaultBridge = com.velocityx.app.BuildConfig.CLOUD_BRIDGE_URL.trim().trimEnd('/')
+        val savedBridge = prefs.getString("bridge_url", "")?.trim()?.trimEnd('/') ?: ""
         return TelegramBotConfig(
             botToken = prefs.getString("bot_token", "") ?: "",
             allowedUserId = prefs.getString("allowed_user_id", "") ?: "",
@@ -29,7 +31,7 @@ class TelegramBotStore(context: Context) {
                 ?.ifBlank { TelegramBotConfig.DEFAULT_API_BASE_URL }
                 ?: TelegramBotConfig.DEFAULT_API_BASE_URL,
             lastUpdateOffset = prefs.getLong("last_update_offset", 0L),
-            bridgeUrl = prefs.getString("bridge_url", "") ?: "",
+            bridgeUrl = savedBridge.ifBlank { defaultBridge },
             deviceToken = prefs.getString("device_token", "") ?: "",
             linkedUsername = prefs.getString("linked_username", "") ?: "",
             linkedFirstName = prefs.getString("linked_first_name", "") ?: ""
