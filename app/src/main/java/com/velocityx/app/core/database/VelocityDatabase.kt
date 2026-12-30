@@ -13,7 +13,7 @@ import androidx.room.RoomDatabase
         BookmarkEntity::class,
         BrowserHistoryEntity::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = false
 )
 abstract class VelocityDatabase : RoomDatabase() {

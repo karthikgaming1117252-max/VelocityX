@@ -403,8 +403,17 @@ class DownloadManager(
         val parent = oldFile.parentFile ?: downloadsDir
         val newFile = SecurityUtils.resolveUniqueSafeFile(parent, safeName)
 
-        if (item.status == DownloadStatus.COMPLETED && oldFile.exists()) {
-            if (!oldFile.renameTo(newFile)) {
+        if (item.status == DownloadStatus.COMPLETED) {
+            if (!item.publicUri.isNullOrBlank()) {
+                val renamedPublic = com.velocityx.app.core.util.DeviceStorageManager.renameExportedFile(
+                    context = context,
+                    publicUriString = item.publicUri,
+                    newDisplayName = newFile.name
+                )
+                if (!renamedPublic) {
+                    return Result.failure(IllegalStateException("Could not rename file in Velocity X folder"))
+                }
+            } else if (oldFile.exists() && !oldFile.renameTo(newFile)) {
                 return Result.failure(IllegalStateException("Could not rename file on storage"))
             }
         }
@@ -427,7 +436,11 @@ class DownloadManager(
         val item = _downloads.value.firstOrNull { it.id == id }
         File(chunksDir, id).deleteRecursively()
         if (deleteFileFromDisk && item != null) {
-            runCatching { File(item.savePath).delete() }
+            com.velocityx.app.core.util.DeviceStorageManager.deleteExportedFile(
+                context = context,
+                publicUriString = item.publicUri,
+                fallbackFilePath = item.savePath
+            )
         }
         _downloads.update { list -> list.filterNot { it.id == id } }
         scope.launch {
@@ -505,10 +518,30 @@ class DownloadManager(
                     override fun userAgent(): String = settingsRepository.settings.value.customUserAgent
                 }
 
-                if (MediaUrlInspector.inspect(item.url).kind == UrlKind.HLS_STREAM) {
+                val result = if (MediaUrlInspector.inspect(item.url).kind == UrlKind.HLS_STREAM) {
                     hlsDownloader.execute(item, callbacks)
                 } else {
                     engine.execute(item, callbacks)
+                }
+
+                // Automatically move completed file into visible "Download/Velocity X/" folder
+                if (result.status == DownloadStatus.COMPLETED && result.publicUri.isNullOrBlank()) {
+                    val exportedUri = com.velocityx.app.core.util.DeviceStorageManager.exportToVelocityFolder(
+                        context = context,
+                        sourceFile = File(result.savePath),
+                        displayName = result.fileName,
+                        mimeType = result.mimeType
+                    )
+                    if (!exportedUri.isNullOrBlank()) {
+                        val updated = result.copy(
+                            publicUri = exportedUri,
+                            updatedAt = System.currentTimeMillis()
+                        )
+                        _downloads.update { list ->
+                            list.map { existing -> if (existing.id == updated.id) updated else existing }
+                        }
+                        persistItem(updated)
+                    }
                 }
             } finally {
                 activeJobs.remove(item.id)

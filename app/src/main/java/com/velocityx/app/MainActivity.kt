@@ -114,15 +114,20 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun openCompletedFile(item: DownloadItem) {
-        val file = File(item.savePath)
-        if (!file.exists()) {
-            Toast.makeText(this, "File not found on storage", Toast.LENGTH_SHORT).show()
-            return
+        val targetUri = if (!item.publicUri.isNullOrBlank()) {
+            android.net.Uri.parse(item.publicUri)
+        } else {
+            val file = File(item.savePath)
+            if (!file.exists()) {
+                Toast.makeText(this, "File not found in Velocity X folder", Toast.LENGTH_SHORT).show()
+                return
+            }
+            FileProvider.getUriForFile(this, "${packageName}.fileprovider", file)
         }
+
         runCatching {
-            val uri = FileProvider.getUriForFile(this, "${packageName}.fileprovider", file)
             val viewIntent = Intent(Intent.ACTION_VIEW).apply {
-                setDataAndType(uri, item.mimeType.ifBlank { "*/*" })
+                setDataAndType(targetUri, item.mimeType.ifBlank { "*/*" })
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
             startActivity(Intent.createChooser(viewIntent, "Open with"))
@@ -339,7 +344,7 @@ private fun VelocityXRoot(
                 VelocityTab.SETTINGS -> SettingsScreen(
                     settings = settings,
                     hasNotificationPermission = hasNotifPermission,
-                    downloadPath = app.downloadManager.downloadsDir.absolutePath,
+                    downloadPath = com.velocityx.app.core.util.DeviceStorageManager.folderDisplayPath(),
                     onUpdateSettings = { transform ->
                         val prevWifi = settings.wifiOnly
                         app.settingsRepository.update(transform)

@@ -74,6 +74,7 @@ data class DownloadItem(
     val url: String,
     val fileName: String,
     val savePath: String,
+    val publicUri: String? = null,
     val mimeType: String = "application/octet-stream",
     val totalBytes: Long = -1L,
     val downloadedBytes: Long = 0L,

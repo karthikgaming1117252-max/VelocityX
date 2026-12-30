@@ -15,11 +15,13 @@ import javax.net.SocketFactory
  */
 private class HighThroughputSocketFactory(
     private val delegate: SocketFactory = SocketFactory.getDefault(),
-    private val receiveBufferBytes: Int = 1024 * 1024
+    private val receiveBufferBytes: Int = 2 * 1024 * 1024,
+    private val sendBufferBytes: Int = 256 * 1024
 ) : SocketFactory() {
 
     private fun tune(socket: Socket): Socket = socket.apply {
         runCatching { receiveBufferSize = receiveBufferBytes }
+        runCatching { sendBufferSize = sendBufferBytes }
         runCatching { tcpNoDelay = true }
     }
 
