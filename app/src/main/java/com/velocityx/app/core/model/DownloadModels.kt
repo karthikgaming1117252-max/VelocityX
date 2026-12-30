@@ -196,7 +196,9 @@ data class AppSettings(
     val safeBrowsingEnabled: Boolean = true,
     val adBlockerEnabled: Boolean = true,
     val adBlockAllowlist: Set<String> = emptySet(),
-    val customUserAgent: String = "VelocityX/3.0 (Android)"
+    val dualNetworkBoost: Boolean = false,
+    val boostMobileCapMb: Int = 500,
+    val customUserAgent: String = "VelocityX/3.1 (Android)"
 )
 
 data class BrowserTab(

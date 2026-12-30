@@ -35,8 +35,10 @@ class SettingsRepository(context: Context) {
             safeBrowsingEnabled = prefs.getBoolean("safe_browsing", true),
             adBlockerEnabled = prefs.getBoolean("ad_blocker_enabled", true),
             adBlockAllowlist = allowlist,
-            customUserAgent = prefs.getString("user_agent", "VelocityX/3.0 (Android)")
-                ?.ifBlank { "VelocityX/3.0 (Android)" } ?: "VelocityX/3.0 (Android)"
+            dualNetworkBoost = prefs.getBoolean("dual_network_boost", false),
+            boostMobileCapMb = prefs.getInt("boost_mobile_cap_mb", 500).coerceIn(50, 50_000),
+            customUserAgent = prefs.getString("user_agent", "VelocityX/3.1 (Android)")
+                ?.ifBlank { "VelocityX/3.1 (Android)" } ?: "VelocityX/3.1 (Android)"
         )
     }
 
@@ -47,7 +49,8 @@ class SettingsRepository(context: Context) {
                 maxConcurrentDownloads = it.maxConcurrentDownloads.coerceIn(1, 8),
                 customConnectionLimit = it.customConnectionLimit.coerceIn(1, 64),
                 customConcurrentLimit = it.customConcurrentLimit.coerceIn(1, 8),
-                speedLimitKbps = it.speedLimitKbps.coerceIn(0, 51_200)
+                speedLimitKbps = it.speedLimitKbps.coerceIn(0, 51_200),
+                boostMobileCapMb = it.boostMobileCapMb.coerceIn(50, 50_000)
             )
         }
         prefs.edit()
@@ -65,6 +68,8 @@ class SettingsRepository(context: Context) {
             .putBoolean("safe_browsing", next.safeBrowsingEnabled)
             .putBoolean("ad_blocker_enabled", next.adBlockerEnabled)
             .putStringSet("ad_block_allowlist", next.adBlockAllowlist)
+            .putBoolean("dual_network_boost", next.dualNetworkBoost)
+            .putInt("boost_mobile_cap_mb", next.boostMobileCapMb)
             .putString("user_agent", next.customUserAgent)
             .apply()
         _settings.value = next

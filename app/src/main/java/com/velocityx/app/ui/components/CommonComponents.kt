@@ -549,7 +549,7 @@ fun AboutCreditsDialog(onDismiss: () -> Unit) {
                 BuildDetailLine("TCP Tuning", "4 MB SO_RCVBUF • 512 KB SO_SNDBUF • TCP_NODELAY")
                 BuildDetailLine("I/O Buffers", "512 KB chunk • 1 MB merge • Zero-copy single")
                 BuildDetailLine("Large Files", "64-bit offsets (4 GB+ / 50 GB+ supported)")
-                BuildDetailLine("Power Tools", "Swap Link • AdBlocker • Backup • Speed Limit")
+                BuildDetailLine("Power Tools", "Dual Boost • QR Share • Speed Memory • Inspector")
                 BuildDetailLine("Media", "Non-DRM HLS (.m3u8) • Watch While Downloading")
                 BuildDetailLine("Storage", "Auto-save to Downloads/Velocity X/ • Synced delete")
                 BuildDetailLine("Security", "SHA-256 verification • Path-traversal protection")

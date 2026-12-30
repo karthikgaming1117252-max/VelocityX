@@ -163,6 +163,8 @@ private fun VelocityXRoot(
     val queuePaused by app.downloadManager.queuePaused.collectAsState()
     val network by app.networkMonitor.snapshot.collectAsState()
     val settings by app.settingsRepository.settings.collectAsState()
+    val dualBoostStatus by app.downloadManager.dualNetworkBooster.status.collectAsState()
+    val domainProfiles by app.downloadManager.domainSpeedMemory.profiles.collectAsState()
     val clipboard = LocalClipboardManager.current
     val lifecycleOwner = LocalLifecycleOwner.current
 
@@ -177,6 +179,8 @@ private fun VelocityXRoot(
     var showBatchDialog by remember { mutableStateOf(false) }
     var showAboutDialog by remember { mutableStateOf(false) }
     var playingDownloadId by remember { mutableStateOf<String?>(null) }
+    var activeShareSession by remember { mutableStateOf<com.velocityx.app.core.share.ActiveShareSession?>(null) }
+    var inspectionTarget by remember { mutableStateOf<Pair<String, com.velocityx.app.core.security.FileInspectionResult>?>(null) }
     var prefillUrl by remember { mutableStateOf("") }
     var browserLaunchUrl by remember { mutableStateOf<String?>(null) }
     var detectedClipboardUrl by remember { mutableStateOf<String?>(null) }
@@ -448,6 +452,54 @@ private fun VelocityXRoot(
                                 Toast.makeText(context, err.message ?: "Invalid URL", Toast.LENGTH_SHORT).show()
                             }
                     },
+                    onShareQr = { item ->
+                        val uri = item.publicUri?.takeIf { it.isNotBlank() }?.let { android.net.Uri.parse(it) }
+                        val localFile = File(item.savePath).takeIf { it.exists() }
+                        app.localFileShareServer.startSharing(
+                            context = context,
+                            fileName = item.fileName,
+                            mimeType = item.mimeType,
+                            totalBytes = item.totalBytes,
+                            localFile = localFile,
+                            contentUri = uri
+                        ).onSuccess { session ->
+                            activeShareSession = session
+                        }.onFailure { err ->
+                            Toast.makeText(context, err.message ?: "Unable to start QR share", Toast.LENGTH_SHORT).show()
+                        }
+                    },
+                    onInspectFile = { item ->
+                        scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                            val localFile = File(item.savePath)
+                            val targetFile = if (localFile.exists()) {
+                                localFile
+                            } else {
+                                val temp = File(context.cacheDir, "inspect_${item.id}")
+                                runCatching {
+                                    val uri = item.publicUri?.let { android.net.Uri.parse(it) }
+                                    if (uri != null) {
+                                        context.contentResolver.openInputStream(uri)?.use { input ->
+                                            temp.outputStream().use { out ->
+                                                val buf = ByteArray(64 * 1024)
+                                                val n = input.read(buf)
+                                                if (n > 0) out.write(buf, 0, n)
+                                            }
+                                        }
+                                    }
+                                }
+                                temp
+                            }
+                            val result = com.velocityx.app.core.security.FileInspector.inspectFile(
+                                file = targetFile,
+                                fileName = item.fileName,
+                                computeSha256 = targetFile == localFile
+                            )
+                            if (targetFile != localFile) targetFile.delete()
+                            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                                inspectionTarget = item.fileName to result
+                            }
+                        }
+                    },
                     onOpenFile = onOpenCompletedFile,
                     onWatch = { item -> playingDownloadId = item.id },
                     onDelete = { id, deleteDisk -> app.downloadManager.deleteDownload(id, deleteDisk) }
@@ -471,18 +523,29 @@ private fun VelocityXRoot(
                     speedHistory = speedHistory,
                     network = network,
                     diagnostics = diagnostics,
-                    peakSpeedBps = app.downloadManager.getPeakAggregateSpeedBps()
+                    peakSpeedBps = app.downloadManager.getPeakAggregateSpeedBps(),
+                    domainProfiles = domainProfiles,
+                    onClearDomainProfiles = {
+                        app.downloadManager.domainSpeedMemory.clearAll()
+                        Toast.makeText(context, "Domain speed memory cleared", Toast.LENGTH_SHORT).show()
+                    }
                 )
 
                 VelocityTab.SETTINGS -> SettingsScreen(
                     settings = settings,
                     hasNotificationPermission = hasNotifPermission,
                     downloadPath = com.velocityx.app.core.util.DeviceStorageManager.folderDisplayPath(),
+                    dualBoostStatus = dualBoostStatus,
+                    onResetBoostUsage = {
+                        app.downloadManager.dualNetworkBooster.resetMobileUsage()
+                        Toast.makeText(context, "Boost mobile usage reset", Toast.LENGTH_SHORT).show()
+                    },
                     onUpdateSettings = { transform ->
                         val prevWifi = settings.wifiOnly
                         app.settingsRepository.update(transform)
                         val updated = app.settingsRepository.settings.value
                         app.downloadManager.applySpeedLimit(updated.speedLimitKbps)
+                        app.downloadManager.applyDualBoost(updated.dualNetworkBoost, updated.boostMobileCapMb)
                         if (prevWifi != updated.wifiOnly) {
                             DownloadRecoveryWorker.schedule(context, updated.wifiOnly)
                         }
@@ -559,6 +622,24 @@ private fun VelocityXRoot(
                 ).show()
                 if (queued > 0) selectedTab = VelocityTab.DOWNLOADS
             }
+        )
+    }
+
+    activeShareSession?.let { session ->
+        com.velocityx.app.ui.components.QrShareDialog(
+            session = session,
+            onStopSharing = {
+                app.localFileShareServer.stop()
+                activeShareSession = null
+            }
+        )
+    }
+
+    inspectionTarget?.let { (name, result) ->
+        com.velocityx.app.ui.components.FileInspectorDialog(
+            fileName = name,
+            result = result,
+            onDismiss = { inspectionTarget = null }
         )
     }
 

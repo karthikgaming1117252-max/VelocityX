@@ -41,6 +41,8 @@ fun SettingsScreen(
     onRequestNotificationPermission: () -> Unit,
     onExportBackup: () -> Unit = {},
     onImportBackup: () -> Unit = {},
+    dualBoostStatus: com.velocityx.app.core.network.DualBoostStatus = com.velocityx.app.core.network.DualBoostStatus(),
+    onResetBoostUsage: () -> Unit = {},
     onClearCompletedHistory: () -> Unit,
     onClearBrowserHistory: () -> Unit
 ) {
@@ -234,6 +236,61 @@ fun SettingsScreen(
                         colors = ButtonDefaults.buttonColors(containerColor = VelocityColors.ElectricBlue)
                     ) {
                         Text("Grant Permission", color = Color(0xFF031326), fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+
+        item {
+            GlassCard(
+                modifier = Modifier.fillMaxWidth(),
+                borderColor = if (dualBoostStatus.isDualActive) VelocityColors.Success.copy(alpha = 0.55f) else VelocityColors.ElectricBlue.copy(alpha = 0.35f)
+            ) {
+                Text("Dual-Network Boost (Wi-Fi + 5G)", style = MaterialTheme.typography.titleMedium)
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = dualBoostStatus.note,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = if (dualBoostStatus.isDualActive) VelocityColors.Success else VelocityColors.ElectricBlueLight
+                )
+                SettingToggleRow(
+                    title = "Enable Bonded Boost",
+                    subtitle = "Use Wi-Fi and Mobile Data simultaneously for one file",
+                    checked = settings.dualNetworkBoost,
+                    onCheckedChange = { checked -> onUpdateSettings { it.copy(dualNetworkBoost = checked) } }
+                )
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("Mobile Data Cap", fontSize = 13.sp, color = VelocityColors.TextPrimary)
+                    Text("${settings.boostMobileCapMb} MB", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = VelocityColors.ElectricBlueLight)
+                }
+                Slider(
+                    value = settings.boostMobileCapMb.toFloat(),
+                    onValueChange = { value ->
+                        val snapped = ((value.toInt() / 50) * 50).coerceIn(50, 5_000)
+                        onUpdateSettings { it.copy(boostMobileCapMb = snapped) }
+                    },
+                    valueRange = 50f..5_000f,
+                    colors = SliderDefaults.colors(
+                        thumbColor = VelocityColors.ElectricBlue,
+                        activeTrackColor = VelocityColors.ElectricBlue
+                    )
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Used: ${com.velocityx.app.core.util.FormatUtils.formatBytes(dualBoostStatus.cellularBytesUsed)}",
+                        fontSize = 11.sp,
+                        color = VelocityColors.TextMuted
+                    )
+                    Button(
+                        onClick = onResetBoostUsage,
+                        colors = ButtonDefaults.buttonColors(containerColor = VelocityColors.SurfaceElevated)
+                    ) {
+                        Text("Reset Usage", fontSize = 11.sp, color = VelocityColors.TextPrimary)
                     }
                 }
             }

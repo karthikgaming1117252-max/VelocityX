@@ -40,7 +40,9 @@ fun AnalyticsScreen(
     speedHistory: List<SpeedSample>,
     network: NetworkSnapshot,
     diagnostics: DiagnosticsSnapshot,
-    peakSpeedBps: Long
+    peakSpeedBps: Long,
+    domainProfiles: List<com.velocityx.app.core.engine.DomainSpeedProfile> = emptyList(),
+    onClearDomainProfiles: () -> Unit = {}
 ) {
     val activeDownloads = downloads.filter { it.status.isActive }
     val completedDownloads = downloads.filter { it.status == DownloadStatus.COMPLETED }
@@ -225,6 +227,48 @@ fun AnalyticsScreen(
                                 text = "Peak ${FormatUtils.formatSpeed(item.peakSpeedBps)}",
                                 fontSize = 10.sp,
                                 color = VelocityColors.TextSecondary
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        if (domainProfiles.isNotEmpty()) {
+            item {
+                GlassCard(modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("Domain Speed Memory", style = MaterialTheme.typography.titleMedium)
+                        androidx.compose.material3.TextButton(onClick = onClearDomainProfiles) {
+                            Text("Clear", fontSize = 11.sp, color = VelocityColors.ElectricBlueLight)
+                        }
+                    }
+                    Text(
+                        text = "Learned sweet-spot stream count per host (auto-applied on repeat downloads).",
+                        fontSize = 11.sp,
+                        color = VelocityColors.TextMuted
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    domainProfiles.take(6).forEach { profile ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = profile.host,
+                                fontSize = 12.sp,
+                                color = VelocityColors.TextPrimary,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Text(
+                                text = "${profile.optimalConnections} streams • ${FormatUtils.formatSpeed(profile.bestSpeedBps)}",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = VelocityColors.ElectricBlueLight
                             )
                         }
                     }

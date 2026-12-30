@@ -47,7 +47,9 @@ class DownloadEngine(
     private val client: OkHttpClient,
     private val chunksRootDir: File,
     private val turboEngine: TurboEngine = TurboEngine(),
-    private val speedLimiter: SpeedLimiter = SpeedLimiter()
+    private val speedLimiter: SpeedLimiter = SpeedLimiter(),
+    private val domainSpeedMemory: DomainSpeedMemory = DomainSpeedMemory(),
+    private val dualNetworkBooster: com.velocityx.app.core.network.DualNetworkBooster? = null
 ) {
     private val capabilityAnalyser = ServerCapabilityAnalyser(client)
 
@@ -117,7 +119,7 @@ class DownloadEngine(
                         SecurityUtils.sanitizeFileName(current.fileName)
                     }
 
-                    val targetConns = turboEngine.computeInitialConnections(
+                    val baseConns = turboEngine.computeInitialConnections(
                         mode = current.mode,
                         userMaxConnections = callbacks.maxConnectionsPerDownload(),
                         acceptsRanges = caps.acceptsRanges,
@@ -126,6 +128,15 @@ class DownloadEngine(
                         batteryAware = callbacks.batteryAwareThrottle(),
                         lowMemoryPressure = isLowMemoryPressure()
                     )
+                    val rememberedConns = if (caps.acceptsRanges && current.mode != EngineMode.SINGLE) {
+                        domainSpeedMemory.recommendedConnections(caps.finalUrl, current.mode)
+                    } else null
+                    val targetConns = if (rememberedConns != null) {
+                        val sizeBound = (caps.totalBytes / ChunkPlanner.MIN_CHUNK_SIZE_BYTES).coerceAtMost(64L).toInt().coerceAtLeast(1)
+                        rememberedConns.coerceIn(1, minOf(callbacks.maxConnectionsPerDownload(), sizeBound))
+                    } else {
+                        baseConns
+                    }
 
                     val chunks = ChunkPlanner.createInitialChunks(
                         downloadId = current.id,
@@ -550,6 +561,12 @@ class DownloadEngine(
                     updatedAt = completedAt,
                     completedAt = completedAt
                 )
+                domainSpeedMemory.recordResult(
+                    url = requestUrl,
+                    connectionsUsed = maxOf(current.targetConnections, current.chunks.size),
+                    peakSpeedBps = completed.peakSpeedBps,
+                    acceptsRanges = current.acceptsRanges
+                )
                 callbacks.onUpdate(completed)
                 callbacks.onPersist(completed)
                 completed
@@ -644,7 +661,12 @@ class DownloadEngine(
                     }
                     .build()
 
-                client.newCall(req).execute().use { resp ->
+                val booster = dualNetworkBooster
+                val cellularClientForChunk = if (chunk.index % 2 == 1) booster?.getCellularClientIfActive() else null
+                val wifiClientForChunk = if (cellularClientForChunk == null) booster?.getWifiClientIfActive() else null
+                val effectiveClient = cellularClientForChunk ?: wifiClientForChunk ?: client
+
+                effectiveClient.newCall(req).execute().use { resp ->
                     when (resp.code) {
                         206 -> {
                             validatePartialResponseOrThrow(resp, start, end)
@@ -666,6 +688,9 @@ class DownloadEngine(
                                         out.write(buffer, 0, read)
                                         diskWriteNanosAccum.addAndGet((System.nanoTime() - writeStartNs).coerceAtLeast(1L))
                                         diskWriteBytesAccum.addAndGet(read.toLong())
+                                        if (cellularClientForChunk != null) {
+                                            booster?.recordCellularBytes(read.toLong())
+                                        }
                                         speedLimiter.acquire(read)
 
                                         writtenForCall += read

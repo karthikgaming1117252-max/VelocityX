@@ -83,6 +83,8 @@ fun DownloadsScreen(
     onCancel: (String) -> Unit,
     onRename: (String, String) -> Unit,
     onSwapLink: (String, String) -> Unit = { _, _ -> },
+    onShareQr: (DownloadItem) -> Unit = {},
+    onInspectFile: (DownloadItem) -> Unit = {},
     onOpenFile: (DownloadItem) -> Unit,
     onWatch: (DownloadItem) -> Unit = {},
     onDelete: (String, Boolean) -> Unit
@@ -192,6 +194,8 @@ fun DownloadsScreen(
                         onCancel = { onCancel(item.id) },
                         onRename = { renameTarget = item },
                         onSwapLink = { swapLinkTarget = item },
+                        onShareQr = { onShareQr(item) },
+                        onInspect = { onInspectFile(item) },
                         onOpen = { onOpenFile(item) },
                         onWatch = { onWatch(item) },
                         onDelete = { deleteTarget = item }
@@ -355,6 +359,8 @@ private fun DownloadDetailCard(
     onCancel: () -> Unit,
     onRename: () -> Unit,
     onSwapLink: () -> Unit = {},
+    onShareQr: () -> Unit = {},
+    onInspect: () -> Unit = {},
     onOpen: () -> Unit,
     onWatch: () -> Unit,
     onDelete: () -> Unit
@@ -513,6 +519,8 @@ private fun DownloadDetailCard(
                         ActionPill(Icons.Rounded.PlayArrow, "Watch", onWatch, VelocityColors.ElectricBlueLight)
                     }
                     ActionPill(Icons.Rounded.FolderOpen, "Open", onOpen, VelocityColors.Success)
+                    ActionPill(Icons.Rounded.Refresh, "QR", onShareQr, VelocityColors.ElectricBlueLight)
+                    ActionPill(Icons.Rounded.Refresh, "Check", onInspect, VelocityColors.Warning)
                 }
             }
             Spacer(Modifier.weight(1f))

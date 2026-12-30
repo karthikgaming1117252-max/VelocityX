@@ -54,11 +54,15 @@ class DownloadManager(
     private val httpClient = HttpClientProvider.createClient()
     private val turboEngine = TurboEngine()
     private val speedLimiter = SpeedLimiter()
+    val domainSpeedMemory = DomainSpeedMemory(context)
+    val dualNetworkBooster = com.velocityx.app.core.network.DualNetworkBooster(context)
     private val engine = DownloadEngine(
         client = httpClient,
         chunksRootDir = chunksDir,
         turboEngine = turboEngine,
-        speedLimiter = speedLimiter
+        speedLimiter = speedLimiter,
+        domainSpeedMemory = domainSpeedMemory,
+        dualNetworkBooster = dualNetworkBooster
     )
     private val hlsDownloader = HlsDownloader(
         client = httpClient,
@@ -492,6 +496,10 @@ class DownloadManager(
 
     fun applySpeedLimit(kbps: Int) {
         speedLimiter.updateLimitKbps(kbps)
+    }
+
+    fun applyDualBoost(enabled: Boolean, mobileCapMb: Int) {
+        dualNetworkBooster.configure(enabled, mobileCapMb)
     }
 
     fun canStartOnCurrentNetwork(): Boolean {

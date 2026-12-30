@@ -36,7 +36,7 @@ private class HighThroughputSocketFactory(
 
 object HttpClientProvider {
 
-    fun createClient(): OkHttpClient {
+    fun createClient(baseSocketFactory: SocketFactory = SocketFactory.getDefault()): OkHttpClient {
         val dispatcher = Dispatcher().apply {
             maxRequests = 512
             maxRequestsPerHost = 256
@@ -49,7 +49,7 @@ object HttpClientProvider {
         return OkHttpClient.Builder()
             .dispatcher(dispatcher)
             .connectionPool(pool)
-            .socketFactory(HighThroughputSocketFactory())
+            .socketFactory(HighThroughputSocketFactory(delegate = baseSocketFactory))
             // Force HTTP/1.1 so every parallel Range chunk opens its own genuine TCP socket
             // instead of OkHttp multiplexing all 16-64 streams onto a single HTTP/2 connection.
             .protocols(listOf(Protocol.HTTP_1_1))
