@@ -530,11 +530,6 @@ fun AboutCreditsDialog(onDismiss: () -> Unit) {
                         color = VelocityColors.ElectricBlueLight
                     )
                     Text(
-                        text = "Telegram Bot: @karthik_velocityx_bot",
-                        fontSize = 11.sp,
-                        color = VelocityColors.TextSecondary
-                    )
-                    Text(
                         text = "GitHub: karthikgaming1117252-max/VelocityX",
                         fontSize = 11.sp,
                         color = VelocityColors.TextMuted
@@ -554,6 +549,7 @@ fun AboutCreditsDialog(onDismiss: () -> Unit) {
                 BuildDetailLine("TCP Tuning", "2 MB SO_RCVBUF • 256 KB SO_SNDBUF • TCP_NODELAY")
                 BuildDetailLine("I/O Buffers", "256 KB chunk • 512 KB merge • Zero-copy single")
                 BuildDetailLine("Large Files", "64-bit offsets (4 GB+ / 50 GB+ supported)")
+                BuildDetailLine("Movies", "Ad-free Archive.org & TMDB OTT Finder (India)")
                 BuildDetailLine("Media", "Non-DRM HLS (.m3u8) • Watch While Downloading")
                 BuildDetailLine("Storage", "Auto-save to Downloads/Velocity X/ • Synced delete")
                 BuildDetailLine("Security", "SHA-256 verification • Path-traversal protection")

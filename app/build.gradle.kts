@@ -14,10 +14,8 @@ android {
         applicationId = "com.velocityx.app"
         minSdk = 29
         targetSdk = 36
-        versionCode = 11
-        versionName = "2.7.2"
-
-        buildConfigField("String", "CLOUD_BRIDGE_URL", "\"https://velocityx-ymxi.onrender.com\"")
+        versionCode = 12
+        versionName = "2.8.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {

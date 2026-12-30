@@ -70,8 +70,8 @@ fun HomeScreen(
     onPause: (String) -> Unit,
     onResume: (String) -> Unit,
     onOpenDownloads: () -> Unit,
-    botInboxCount: Int = 0,
-    onOpenBotInbox: () -> Unit = {},
+    ottUpdateCount: Int = 0,
+    onOpenMovies: () -> Unit = {},
     onShowAbout: () -> Unit = {}
 ) {
     val activeDownloads = downloads.filter { it.status.isActive }
@@ -140,17 +140,17 @@ fun HomeScreen(
                         )
                     }
 
-                    // Bot Inbox shortcut
+                    // Movies & OTT Discovery shortcut
                     Row(
                         modifier = Modifier
                             .clip(RoundedCornerShape(20.dp))
                             .background(VelocityColors.ElectricBlueDim)
-                            .clickable { onOpenBotInbox() }
+                            .clickable { onOpenMovies() }
                             .padding(horizontal = 10.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = if (botInboxCount > 0) "Bot ($botInboxCount)" else "Bot",
+                            text = if (ottUpdateCount > 0) "Movies ($ottUpdateCount)" else "Movies",
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
                             color = VelocityColors.ElectricBlueLight

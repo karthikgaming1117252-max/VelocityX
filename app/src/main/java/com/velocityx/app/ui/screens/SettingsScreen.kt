@@ -1,7 +1,10 @@
 package com.velocityx.app.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -10,9 +13,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Switch
@@ -25,12 +32,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.velocityx.app.BuildConfig
 import com.velocityx.app.core.model.AppSettings
 import com.velocityx.app.core.model.EngineMode
+import com.velocityx.app.core.movies.MovieLanguage
+import com.velocityx.app.core.movies.MoviesConfig
 import com.velocityx.app.ui.components.GlassCard
 import com.velocityx.app.ui.components.ModeSelectorRow
 import com.velocityx.app.ui.theme.VelocityColors
@@ -40,14 +51,10 @@ fun SettingsScreen(
     settings: AppSettings,
     hasNotificationPermission: Boolean,
     downloadPath: String,
-    telegramConfig: com.velocityx.app.core.telegram.TelegramBotConfig = com.velocityx.app.core.telegram.TelegramBotConfig(),
-    telegramStatusMessage: String? = null,
-    onSaveTelegramConfig: (token: String, allowedUserId: String, apiBaseUrl: String) -> Unit = { _, _, _ -> },
-    onSaveBridgeUrl: (bridgeUrl: String) -> Unit = {},
-    onConnectBridge: () -> Unit = {},
-    onUnlinkBridge: () -> Unit = {},
-    onTestTelegramBot: () -> Unit = {},
-    onOpenBotInbox: () -> Unit = {},
+    moviesConfig: MoviesConfig = MoviesConfig(),
+    onUpdateMoviesConfig: ((MoviesConfig) -> MoviesConfig) -> Unit = {},
+    onOpenMovies: () -> Unit = {},
+    onOpenExternal: (String) -> Unit = {},
     onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit,
     onRequestNotificationPermission: () -> Unit,
     onClearCompletedHistory: () -> Unit,
@@ -64,7 +71,7 @@ fun SettingsScreen(
             Spacer(Modifier.height(10.dp))
             Text("Settings", style = MaterialTheme.typography.headlineMedium)
             Text(
-                text = "Configure engine, reliability, security & storage",
+                text = "Configure engine, reliability, security & movies",
                 style = MaterialTheme.typography.bodySmall,
                 color = VelocityColors.TextSecondary
             )
@@ -195,9 +202,9 @@ fun SettingsScreen(
                 Spacer(Modifier.height(6.dp))
                 Text(
                     text = if (hasNotificationPermission) {
-                        "Permission granted — foreground progress notifications enabled."
+                        "Permission granted — foreground progress & OTT alerts enabled."
                     } else {
-                        "Permission required on Android 13+ for live download progress notifications."
+                        "Permission required on Android 13+ for live download progress & OTT alerts."
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = if (hasNotificationPermission) VelocityColors.Success else VelocityColors.Warning
@@ -215,20 +222,11 @@ fun SettingsScreen(
         }
 
         item {
-            var showDeveloperSetup by remember { mutableStateOf(false) }
-            var bridgeUrlInput by remember(telegramConfig.bridgeUrl) {
-                mutableStateOf(telegramConfig.bridgeUrl)
+            var apiKeyInput by remember(moviesConfig.tmdbApiKey) {
+                mutableStateOf(moviesConfig.tmdbApiKey)
             }
-            var tokenInput by remember(telegramConfig.botToken) {
-                mutableStateOf(telegramConfig.botToken)
-            }
-            var userIdInput by remember(telegramConfig.allowedUserId) {
-                mutableStateOf(telegramConfig.allowedUserId)
-            }
-            var apiUrlInput by remember(telegramConfig.apiBaseUrl) {
-                mutableStateOf(telegramConfig.apiBaseUrl)
-            }
-            val fieldColors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+            var savedMsg by remember { mutableStateOf<String?>(null) }
+            val fieldColors = OutlinedTextFieldDefaults.colors(
                 focusedBorderColor = VelocityColors.ElectricBlue,
                 unfocusedBorderColor = VelocityColors.GlassBorder,
                 focusedTextColor = VelocityColors.TextPrimary,
@@ -242,147 +240,100 @@ fun SettingsScreen(
                 modifier = Modifier.fillMaxWidth(),
                 borderColor = VelocityColors.ElectricBlue.copy(alpha = 0.35f)
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text("Telegram Account", style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        text = if (telegramConfig.isBridgeLinked) "CONNECTED" else "NOT LINKED",
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = if (telegramConfig.isBridgeLinked) VelocityColors.Success else VelocityColors.TextMuted
-                    )
-                }
-                Spacer(Modifier.height(6.dp))
+                Text("Movies & OTT Discovery (Ad-Free)", style = MaterialTheme.typography.titleMedium)
+                Spacer(Modifier.height(4.dp))
                 Text(
-                    text = if (telegramConfig.isBridgeLinked) {
-                        "Linked as ${telegramConfig.linkedUsername.ifBlank { telegramConfig.linkedFirstName }}. Send any file or link to the Velocity X bot to download at full speed."
-                    } else {
-                        "Connect your Telegram account in one tap. Send any file or link to the Velocity X bot and it appears right in your app."
-                    },
+                    text = "Archive.org free downloads work instantly with no key. Add a free TMDB API key to unlock live Malayalam, Telugu, Tamil, Hindi, English & worldwide new releases and auto-updates when they hit OTT in India.",
                     style = MaterialTheme.typography.bodySmall,
                     color = VelocityColors.TextSecondary
                 )
-                if (!telegramStatusMessage.isNullOrBlank()) {
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        text = telegramStatusMessage,
-                        fontSize = 11.sp,
-                        color = VelocityColors.ElectricBlueLight
-                    )
-                }
-                Spacer(Modifier.height(12.dp))
-                if (telegramConfig.isBridgeLinked) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                        Button(
-                            onClick = onOpenBotInbox,
-                            modifier = Modifier.weight(1f),
-                            colors = ButtonDefaults.buttonColors(containerColor = VelocityColors.ElectricBlue)
-                        ) {
-                            Text("Open Bot Inbox", fontSize = 12.sp, color = Color(0xFF031326), fontWeight = FontWeight.Bold)
-                        }
-                        Button(
-                            onClick = onUnlinkBridge,
-                            colors = ButtonDefaults.buttonColors(containerColor = VelocityColors.SurfaceElevated)
-                        ) {
-                            Text("Unlink", fontSize = 12.sp, color = VelocityColors.Danger)
-                        }
-                    }
-                } else {
+                Spacer(Modifier.height(10.dp))
+                OutlinedTextField(
+                    value = apiKeyInput,
+                    onValueChange = {
+                        apiKeyInput = it
+                        savedMsg = null
+                    },
+                    label = { Text("TMDB API Key (free, v3)") },
+                    singleLine = true,
+                    colors = fieldColors,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     Button(
-                        onClick = onConnectBridge,
-                        modifier = Modifier.fillMaxWidth(),
+                        onClick = {
+                            onUpdateMoviesConfig { it.copy(tmdbApiKey = apiKeyInput.trim()) }
+                            savedMsg = if (apiKeyInput.isBlank()) "TMDB key cleared" else "TMDB key saved!"
+                        },
+                        modifier = Modifier.weight(1f),
                         colors = ButtonDefaults.buttonColors(containerColor = VelocityColors.ElectricBlue)
                     ) {
-                        Text("Connect Telegram", fontSize = 13.sp, color = Color(0xFF031326), fontWeight = FontWeight.Bold)
+                        Text("Save Key", color = Color(0xFF031326), fontWeight = FontWeight.Bold, fontSize = 12.sp)
                     }
-                }
-
-                Spacer(Modifier.height(10.dp))
-                androidx.compose.material3.TextButton(
-                    onClick = { showDeveloperSetup = !showDeveloperSetup },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(
-                        text = if (showDeveloperSetup) "Hide Developer Setup" else "Developer Setup (Server / Token)",
-                        fontSize = 11.sp,
-                        color = VelocityColors.TextMuted
-                    )
-                }
-
-                if (showDeveloperSetup) {
-                    Spacer(Modifier.height(6.dp))
-                    androidx.compose.material3.OutlinedTextField(
-                        value = bridgeUrlInput,
-                        onValueChange = { bridgeUrlInput = it },
-                        label = { Text("Server URL (HTTPS)") },
-                        singleLine = true,
-                        colors = fieldColors,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    Spacer(Modifier.height(6.dp))
                     Button(
-                        onClick = { onSaveBridgeUrl(bridgeUrlInput) },
-                        modifier = Modifier.fillMaxWidth(),
+                        onClick = { onOpenExternal("https://www.themoviedb.org/settings/api") },
+                        modifier = Modifier.weight(1f),
                         colors = ButtonDefaults.buttonColors(containerColor = VelocityColors.SurfaceElevated)
                     ) {
-                        Text("Save Server URL", fontSize = 12.sp, color = VelocityColors.TextPrimary)
+                        Text("Get Free Key", fontSize = 12.sp, color = VelocityColors.TextPrimary)
                     }
-                    Spacer(Modifier.height(10.dp))
-                    Text("Personal Bot Token (optional)", style = MaterialTheme.typography.labelMedium, color = VelocityColors.TextMuted)
+                }
+                if (!savedMsg.isNullOrBlank()) {
                     Spacer(Modifier.height(6.dp))
-                    androidx.compose.material3.OutlinedTextField(
-                        value = tokenInput,
-                        onValueChange = { tokenInput = it },
-                        label = { Text("Bot Token") },
-                        singleLine = true,
-                        visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
-                        colors = fieldColors,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    androidx.compose.material3.OutlinedTextField(
-                        value = userIdInput,
-                        onValueChange = { userIdInput = it },
-                        label = { Text("Allowed User ID") },
-                        singleLine = true,
-                        colors = fieldColors,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    androidx.compose.material3.OutlinedTextField(
-                        value = apiUrlInput,
-                        onValueChange = { apiUrlInput = it },
-                        label = { Text("API Server URL") },
-                        singleLine = true,
-                        colors = fieldColors,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                        Button(
-                            onClick = {
-                                onSaveTelegramConfig(tokenInput, userIdInput, apiUrlInput)
-                                onTestTelegramBot()
-                            },
-                            modifier = Modifier.weight(1f),
-                            colors = ButtonDefaults.buttonColors(containerColor = VelocityColors.ElectricBlue)
+                    Text(savedMsg.orEmpty(), fontSize = 11.sp, color = VelocityColors.Success)
+                }
+                Spacer(Modifier.height(10.dp))
+                Text("Default Movie Language", style = MaterialTheme.typography.labelMedium)
+                Spacer(Modifier.height(6.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    MovieLanguage.entries.forEach { lang ->
+                        val selected = moviesConfig.defaultLanguage == lang
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(
+                                    if (selected) VelocityColors.ElectricBlueDim
+                                    else VelocityColors.SurfaceElevated
+                                )
+                                .clickable {
+                                    onUpdateMoviesConfig { it.copy(defaultLanguage = lang) }
+                                }
+                                .padding(horizontal = 10.dp, vertical = 6.dp)
                         ) {
-                            Text("Save & Test", fontSize = 12.sp, color = Color(0xFF031326), fontWeight = FontWeight.Bold)
-                        }
-                        Button(
-                            onClick = {
-                                onSaveTelegramConfig(tokenInput, userIdInput, apiUrlInput)
-                                onOpenBotInbox()
-                            },
-                            modifier = Modifier.weight(1f),
-                            colors = ButtonDefaults.buttonColors(containerColor = VelocityColors.SurfaceElevated)
-                        ) {
-                            Text("Open Inbox", fontSize = 12.sp, color = VelocityColors.TextPrimary)
+                            Text(
+                                text = lang.displayName,
+                                fontSize = 11.sp,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                color = if (selected) VelocityColors.ElectricBlueLight else VelocityColors.TextSecondary
+                            )
                         }
                     }
+                }
+                Spacer(Modifier.height(6.dp))
+                SettingToggleRow(
+                    title = "Auto-Check OTT Updates",
+                    subtitle = "Checks watchlisted movies every 12h for new India OTT releases",
+                    checked = moviesConfig.autoCheckOttUpdates,
+                    onCheckedChange = { checked ->
+                        onUpdateMoviesConfig { it.copy(autoCheckOttUpdates = checked) }
+                    }
+                )
+                Spacer(Modifier.height(6.dp))
+                Button(
+                    onClick = onOpenMovies,
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.buttonColors(containerColor = VelocityColors.SurfaceElevated)
+                ) {
+                    Text("Open Movies Tab", fontSize = 12.sp, color = VelocityColors.ElectricBlueLight, fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -421,7 +372,7 @@ fun SettingsScreen(
                 Text("About Velocity X", style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    text = "v1.0.0 • Real multi-connection HTTP/HTTPS range engine. Actual throughput depends on server range support, network congestion, and device hardware.",
+                    text = "v${BuildConfig.VERSION_NAME} (build ${BuildConfig.VERSION_CODE}) • Created by KARTHIK • Real multi-connection HTTP/1.1 range engine with ad-free Archive.org & TMDB OTT discovery.",
                     style = MaterialTheme.typography.bodySmall,
                     color = VelocityColors.TextMuted
                 )

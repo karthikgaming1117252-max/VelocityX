@@ -3,10 +3,12 @@ package com.velocityx.app
 import android.app.Application
 import com.velocityx.app.core.database.VelocityDatabase
 import com.velocityx.app.core.engine.DownloadManager
+import com.velocityx.app.core.movies.ArchiveOrgClient
+import com.velocityx.app.core.movies.MovieStore
+import com.velocityx.app.core.movies.OttUpdateWorker
+import com.velocityx.app.core.movies.TmdbClient
 import com.velocityx.app.core.network.NetworkMonitor
 import com.velocityx.app.core.settings.SettingsRepository
-import com.velocityx.app.core.telegram.TelegramBotClient
-import com.velocityx.app.core.telegram.TelegramBotStore
 import com.velocityx.app.service.DownloadForegroundService
 import com.velocityx.app.service.DownloadRecoveryWorker
 
@@ -19,11 +21,11 @@ class VelocityApp : Application() {
         private set
     lateinit var downloadManager: DownloadManager
         private set
-    lateinit var telegramBotStore: TelegramBotStore
+    lateinit var movieStore: MovieStore
         private set
-    lateinit var telegramBotClient: TelegramBotClient
+    lateinit var archiveOrgClient: ArchiveOrgClient
         private set
-    lateinit var cloudBridgeClient: com.velocityx.app.core.telegram.CloudBridgeClient
+    lateinit var tmdbClient: TmdbClient
         private set
 
     override fun onCreate() {
@@ -32,9 +34,9 @@ class VelocityApp : Application() {
         database = VelocityDatabase.getInstance(this)
         settingsRepository = SettingsRepository(this)
         networkMonitor = NetworkMonitor(this)
-        telegramBotStore = TelegramBotStore(this)
-        telegramBotClient = TelegramBotClient()
-        cloudBridgeClient = com.velocityx.app.core.telegram.CloudBridgeClient()
+        movieStore = MovieStore(this)
+        archiveOrgClient = ArchiveOrgClient()
+        tmdbClient = TmdbClient()
         downloadManager = DownloadManager(
             context = this,
             database = database,
@@ -42,5 +44,7 @@ class VelocityApp : Application() {
             networkMonitor = networkMonitor
         )
         DownloadRecoveryWorker.schedule(this, settingsRepository.settings.value.wifiOnly)
+        val moviesCfg = movieStore.config.value
+        OttUpdateWorker.schedule(this, moviesCfg.autoCheckOttUpdates && moviesCfg.isTmdbConfigured)
     }
 }
