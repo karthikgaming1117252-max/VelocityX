@@ -105,7 +105,7 @@ class TurboEngine(
         }
 
         val cappedMax = computeHardCap(mode, userMaxConnections, network, batteryAware, lowMemoryPressure)
-        val sizeBound = (totalBytes / ChunkPlanner.MIN_CHUNK_SIZE_BYTES).toInt().coerceAtLeast(1)
+        val sizeBound = (totalBytes / ChunkPlanner.MIN_CHUNK_SIZE_BYTES).coerceAtMost(32L).toInt().coerceAtLeast(1)
 
         val desired = when (mode) {
             EngineMode.SINGLE -> 1

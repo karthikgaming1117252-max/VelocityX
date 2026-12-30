@@ -799,13 +799,13 @@ class DownloadEngine(
             if (!append) existingBytes = 0L
 
             val body = resp.body ?: throw IOException("Empty response body")
-            val buffer = ByteArray(128 * 1024)
+            val buffer = ByteArray(256 * 1024)
             var totalWritten = existingBytes
             var lastEmitMs = System.currentTimeMillis()
             var windowBytes = 0L
 
-            BufferedInputStream(body.byteStream(), 128 * 1024).use { input ->
-                BufferedOutputStream(FileOutputStream(partFile, append), 128 * 1024).use { out ->
+            BufferedInputStream(body.byteStream(), 256 * 1024).use { input ->
+                BufferedOutputStream(FileOutputStream(partFile, append), 256 * 1024).use { out ->
                     while (currentCoroutineContext().isActive) {
                         val read = input.read(buffer)
                         if (read == -1) break
@@ -864,6 +864,22 @@ class DownloadEngine(
         expectedTotalBytes: Long
     ) {
         val sorted = chunks.sortedBy { it.startByte }
+
+        // Fast zero-copy path for single-chunk downloads (saves disk space & time on 4 GB+ files)
+        if (sorted.size == 1) {
+            val onlyPart = File(chunkDir, sorted[0].tempFileName)
+            if (!onlyPart.exists()) {
+                throw IOException("Missing temporary chunk file: ${sorted[0].tempFileName}")
+            }
+            if (expectedTotalBytes > 0L && onlyPart.length() != expectedTotalBytes) {
+                throw IOException("File size mismatch: expected $expectedTotalBytes bytes, found ${onlyPart.length()} bytes")
+            }
+            if (destination.exists()) destination.delete()
+            if (onlyPart.renameTo(destination)) {
+                return
+            }
+        }
+
         val buffer = ByteArray(512 * 1024)
         var totalMerged = 0L
 
@@ -887,6 +903,8 @@ class DownloadEngine(
                         totalMerged += read
                     }
                 }
+                // Free disk space immediately as each chunk finishes merging (helps 4 GB+ files)
+                runCatching { partFile.delete() }
             }
             out.flush()
         }

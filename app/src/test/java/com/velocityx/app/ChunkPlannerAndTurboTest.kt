@@ -18,9 +18,18 @@ class ChunkPlannerAndTurboTest {
 
     @Test
     fun chunkAllocation_coversExactBytesWithZeroOverlapOrGaps() {
-        val sizes = listOf(1024L, 256L * 1024L, 1_000_003L, 10L * 1024L * 1024L + 17L)
+        val sizes = listOf(
+            1024L,
+            256L * 1024L,
+            1_000_003L,
+            10L * 1024L * 1024L + 17L,
+            4L * 1024L * 1024L * 1024L,       // exact 4 GB
+            4L * 1024L * 1024L * 1024L + 77L, // > 4 GB
+            10L * 1024L * 1024L * 1024L,      // 10 GB
+            50_000_000_003L                   // ~50 GB odd byte count
+        )
         for (size in sizes) {
-            val chunks = ChunkPlanner.createInitialChunks("dl1", size, acceptsRanges = true, desiredConnections = 16)
+            val chunks = ChunkPlanner.createInitialChunks("dl1", size, acceptsRanges = true, desiredConnections = 32)
             assertTrue("Ranges invalid for size $size", ChunkPlanner.validateRanges(chunks, size))
             assertEquals(size, chunks.sumOf { it.totalBytes })
         }
