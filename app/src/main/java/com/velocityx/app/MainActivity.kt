@@ -153,6 +153,8 @@ private fun VelocityXRoot(
     val queuePaused by app.downloadManager.queuePaused.collectAsState()
     val network by app.networkMonitor.snapshot.collectAsState()
     val settings by app.settingsRepository.settings.collectAsState()
+    val telegramConfig by app.telegramBotStore.config.collectAsState()
+    val telegramInbox by app.telegramBotStore.inbox.collectAsState()
 
     val browserDao = remember { app.database.browserDao() }
     val bookmarksFlow = remember { browserDao.observeBookmarks().map { list -> list.map { it.toModel() } } }
@@ -162,6 +164,9 @@ private fun VelocityXRoot(
 
     var selectedTab by remember { mutableStateOf(VelocityTab.HOME) }
     var showAddDialog by remember { mutableStateOf(false) }
+    var showBotInbox by remember { mutableStateOf(false) }
+    var isBotSyncing by remember { mutableStateOf(false) }
+    var telegramStatusMessage by remember { mutableStateOf<String?>(null) }
     var prefillUrl by remember { mutableStateOf("") }
     var browserLaunchUrl by remember { mutableStateOf<String?>(null) }
 
@@ -232,7 +237,78 @@ private fun VelocityXRoot(
                 .background(VelocityColors.Background)
                 .padding(innerPadding)
         ) {
-            when (selectedTab) {
+            if (showBotInbox) {
+                com.velocityx.app.ui.screens.BotInboxScreen(
+                    config = telegramConfig,
+                    items = telegramInbox,
+                    isSyncing = isBotSyncing,
+                    statusMessage = telegramStatusMessage,
+                    onBack = { showBotInbox = false },
+                    onRefresh = {
+                        scope.launch {
+                            isBotSyncing = true
+                            telegramStatusMessage = "Checking Telegram bot..."
+                            app.telegramBotClient.fetchUpdates(telegramConfig)
+                                .onSuccess { res ->
+                                    app.telegramBotStore.appendItems(res.items, res.nextOffset)
+                                    telegramStatusMessage = if (res.items.isNotEmpty()) {
+                                        "Received ${res.items.size} new item(s)"
+                                    } else {
+                                        "Up to date — no new messages"
+                                    }
+                                }
+                                .onFailure { err ->
+                                    telegramStatusMessage = err.message ?: "Sync failed"
+                                }
+                            isBotSyncing = false
+                        }
+                    },
+                    onOpenSettings = {
+                        showBotInbox = false
+                        selectedTab = VelocityTab.SETTINGS
+                    },
+                    onClearInbox = {
+                        app.telegramBotStore.clearInbox()
+                        telegramStatusMessage = "Inbox cleared"
+                    },
+                    onDownloadItem = { inboxItem ->
+                        scope.launch {
+                            val targetUrlResult = if (!inboxItem.directUrl.isNullOrBlank()) {
+                                Result.success(inboxItem.directUrl)
+                            } else if (!inboxItem.fileId.isNullOrBlank()) {
+                                isBotSyncing = true
+                                val resolved = app.telegramBotClient.resolveFileDownloadUrl(
+                                    telegramConfig,
+                                    inboxItem.fileId
+                                )
+                                isBotSyncing = false
+                                resolved
+                            } else {
+                                Result.failure(IllegalArgumentException("No downloadable URL or file found"))
+                            }
+
+                            targetUrlResult
+                                .onSuccess { url ->
+                                    app.downloadManager.enqueueDownload(
+                                        rawUrl = url,
+                                        customFileName = inboxItem.fileName,
+                                        mode = com.velocityx.app.core.model.EngineMode.TURBO
+                                    ).onSuccess {
+                                        Toast.makeText(context, "Added to Velocity X TURBO queue", Toast.LENGTH_SHORT).show()
+                                        showBotInbox = false
+                                        selectedTab = VelocityTab.DOWNLOADS
+                                    }.onFailure { err ->
+                                        Toast.makeText(context, err.message ?: "Unable to start download", Toast.LENGTH_SHORT).show()
+                                    }
+                                }
+                                .onFailure { err ->
+                                    Toast.makeText(context, err.message ?: "Could not resolve Telegram file", Toast.LENGTH_SHORT).show()
+                                }
+                        }
+                    },
+                    onDismissItem = { app.telegramBotStore.removeItem(it) }
+                )
+            } else when (selectedTab) {
                 VelocityTab.HOME -> HomeScreen(
                     downloads = downloads,
                     speedHistory = speedHistory,
@@ -248,7 +324,9 @@ private fun VelocityXRoot(
                     },
                     onPause = { app.downloadManager.pauseDownload(it) },
                     onResume = { app.downloadManager.resumeDownload(it) },
-                    onOpenDownloads = { selectedTab = VelocityTab.DOWNLOADS }
+                    onOpenDownloads = { selectedTab = VelocityTab.DOWNLOADS },
+                    botInboxCount = telegramInbox.size,
+                    onOpenBotInbox = { showBotInbox = true }
                 )
 
                 VelocityTab.BROWSER -> BrowserScreen(
@@ -345,6 +423,30 @@ private fun VelocityXRoot(
                     settings = settings,
                     hasNotificationPermission = hasNotifPermission,
                     downloadPath = com.velocityx.app.core.util.DeviceStorageManager.folderDisplayPath(),
+                    telegramConfig = telegramConfig,
+                    telegramStatusMessage = telegramStatusMessage,
+                    onSaveTelegramConfig = { token, userId, apiUrl ->
+                        app.telegramBotStore.updateConfig {
+                            it.copy(
+                                botToken = token,
+                                allowedUserId = userId,
+                                apiBaseUrl = apiUrl
+                            )
+                        }
+                    },
+                    onTestTelegramBot = {
+                        scope.launch {
+                            telegramStatusMessage = "Testing bot connection..."
+                            app.telegramBotClient.verifyBot(app.telegramBotStore.config.value)
+                                .onSuccess { botName ->
+                                    telegramStatusMessage = "Connected to $botName"
+                                }
+                                .onFailure { err ->
+                                    telegramStatusMessage = err.message ?: "Connection failed"
+                                }
+                        }
+                    },
+                    onOpenBotInbox = { showBotInbox = true },
                     onUpdateSettings = { transform ->
                         val prevWifi = settings.wifiOnly
                         app.settingsRepository.update(transform)

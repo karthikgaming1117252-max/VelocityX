@@ -5,6 +5,8 @@ import com.velocityx.app.core.database.VelocityDatabase
 import com.velocityx.app.core.engine.DownloadManager
 import com.velocityx.app.core.network.NetworkMonitor
 import com.velocityx.app.core.settings.SettingsRepository
+import com.velocityx.app.core.telegram.TelegramBotClient
+import com.velocityx.app.core.telegram.TelegramBotStore
 import com.velocityx.app.service.DownloadForegroundService
 import com.velocityx.app.service.DownloadRecoveryWorker
 
@@ -17,6 +19,10 @@ class VelocityApp : Application() {
         private set
     lateinit var downloadManager: DownloadManager
         private set
+    lateinit var telegramBotStore: TelegramBotStore
+        private set
+    lateinit var telegramBotClient: TelegramBotClient
+        private set
 
     override fun onCreate() {
         super.onCreate()
@@ -24,6 +30,8 @@ class VelocityApp : Application() {
         database = VelocityDatabase.getInstance(this)
         settingsRepository = SettingsRepository(this)
         networkMonitor = NetworkMonitor(this)
+        telegramBotStore = TelegramBotStore(this)
+        telegramBotClient = TelegramBotClient()
         downloadManager = DownloadManager(
             context = this,
             database = database,

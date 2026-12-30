@@ -68,7 +68,9 @@ fun HomeScreen(
     onSelectMode: (EngineMode) -> Unit,
     onPause: (String) -> Unit,
     onResume: (String) -> Unit,
-    onOpenDownloads: () -> Unit
+    onOpenDownloads: () -> Unit,
+    botInboxCount: Int = 0,
+    onOpenBotInbox: () -> Unit = {}
 ) {
     val activeDownloads = downloads.filter { it.status.isActive }
     val queuedCount = downloads.count { it.status == DownloadStatus.QUEUED }
@@ -119,35 +121,54 @@ fun HomeScreen(
                     )
                 }
 
-                // Live network & battery pill
-                Row(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(20.dp))
-                        .background(VelocityColors.SurfaceElevated)
-                        .padding(horizontal = 10.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        imageVector = if (network.isConnected) Icons.Rounded.Wifi else Icons.Rounded.WifiOff,
-                        contentDescription = null,
-                        tint = if (network.isConnected) VelocityColors.Success else VelocityColors.Danger,
-                        modifier = Modifier.size(14.dp)
-                    )
-                    Spacer(Modifier.width(5.dp))
-                    Text(
-                        text = network.displayLabel,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = VelocityColors.TextPrimary
-                    )
-                    if (network.isCharging) {
-                        Spacer(Modifier.width(6.dp))
-                        Icon(
-                            imageVector = Icons.Rounded.BatteryChargingFull,
-                            contentDescription = null,
-                            tint = VelocityColors.ElectricBlueLight,
-                            modifier = Modifier.size(13.dp)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    // Bot Inbox shortcut
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(20.dp))
+                            .background(VelocityColors.ElectricBlueDim)
+                            .clickable { onOpenBotInbox() }
+                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = if (botInboxCount > 0) "Bot ($botInboxCount)" else "Bot",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = VelocityColors.ElectricBlueLight
                         )
+                    }
+
+                    // Live network & battery pill
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(20.dp))
+                            .background(VelocityColors.SurfaceElevated)
+                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = if (network.isConnected) Icons.Rounded.Wifi else Icons.Rounded.WifiOff,
+                            contentDescription = null,
+                            tint = if (network.isConnected) VelocityColors.Success else VelocityColors.Danger,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Spacer(Modifier.width(5.dp))
+                        Text(
+                            text = network.displayLabel,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = VelocityColors.TextPrimary
+                        )
+                        if (network.isCharging) {
+                            Spacer(Modifier.width(6.dp))
+                            Icon(
+                                imageVector = Icons.Rounded.BatteryChargingFull,
+                                contentDescription = null,
+                                tint = VelocityColors.ElectricBlueLight,
+                                modifier = Modifier.size(13.dp)
+                            )
+                        }
                     }
                 }
             }
