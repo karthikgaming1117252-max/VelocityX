@@ -15,8 +15,8 @@ import javax.net.SocketFactory
  */
 private class HighThroughputSocketFactory(
     private val delegate: SocketFactory = SocketFactory.getDefault(),
-    private val receiveBufferBytes: Int = 2 * 1024 * 1024,
-    private val sendBufferBytes: Int = 256 * 1024
+    private val receiveBufferBytes: Int = 4 * 1024 * 1024,
+    private val sendBufferBytes: Int = 512 * 1024
 ) : SocketFactory() {
 
     private fun tune(socket: Socket): Socket = socket.apply {
@@ -38,11 +38,11 @@ object HttpClientProvider {
 
     fun createClient(): OkHttpClient {
         val dispatcher = Dispatcher().apply {
-            maxRequests = 256
-            maxRequestsPerHost = 128
+            maxRequests = 512
+            maxRequestsPerHost = 256
         }
         val pool = ConnectionPool(
-            maxIdleConnections = 128,
+            maxIdleConnections = 256,
             keepAliveDuration = 5,
             timeUnit = TimeUnit.MINUTES
         )
@@ -51,7 +51,7 @@ object HttpClientProvider {
             .connectionPool(pool)
             .socketFactory(HighThroughputSocketFactory())
             // Force HTTP/1.1 so every parallel Range chunk opens its own genuine TCP socket
-            // instead of OkHttp multiplexing all 16-32 streams onto a single HTTP/2 connection.
+            // instead of OkHttp multiplexing all 16-64 streams onto a single HTTP/2 connection.
             .protocols(listOf(Protocol.HTTP_1_1))
             .followRedirects(true)
             .followSslRedirects(true)

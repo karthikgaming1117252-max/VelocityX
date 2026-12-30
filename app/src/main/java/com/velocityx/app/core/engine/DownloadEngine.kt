@@ -254,9 +254,9 @@ class DownloadEngine(
                 val chunkLastProgress = mutableMapOf<String, Long>()
                 current.chunks.forEach { chunkLastProgress[it.id] = startTimeMs }
 
-                val initialTarget = current.targetConnections.coerceIn(1, 32)
+                val initialTarget = current.targetConnections.coerceIn(1, 64)
                 val maxAllowedForRun = minOf(current.mode.maxCap, callbacks.maxConnectionsPerDownload())
-                    .coerceIn(1, 32)
+                    .coerceIn(1, 64)
                 val dynamicTarget = AtomicInteger(initialTarget)
                 val semaphore = Semaphore(if (current.acceptsRanges) maxAllowedForRun else 1)
 
@@ -271,7 +271,7 @@ class DownloadEngine(
                 coroutineScope {
                     val sampler = launch {
                         while (isActive) {
-                            delay(500L)
+                            delay(250L)
                             val now = System.currentTimeMillis()
                             val bytesNow = totalDownloadedRef.get()
                             rollingTracker.record(bytesNow, now)
@@ -653,9 +653,9 @@ class DownloadEngine(
                             var chunkSpeedWindowBytes = 0L
                             var chunkSpeedWindowStart = System.currentTimeMillis()
 
-                            val buffer = ByteArray(256 * 1024)
-                            BufferedInputStream(body.byteStream(), 256 * 1024).use { input ->
-                                BufferedOutputStream(FileOutputStream(partFile, chunk.downloadedBytes > 0L), 256 * 1024).use { out ->
+                            val buffer = ByteArray(512 * 1024)
+                            BufferedInputStream(body.byteStream(), 512 * 1024).use { input ->
+                                BufferedOutputStream(FileOutputStream(partFile, chunk.downloadedBytes > 0L), 512 * 1024).use { out ->
                                     while (currentCoroutineContext().isActive && writtenForCall < expectedRemaining) {
                                         val toRead = minOf(buffer.size.toLong(), expectedRemaining - writtenForCall).toInt()
                                         val read = input.read(buffer, 0, toRead)
@@ -799,13 +799,13 @@ class DownloadEngine(
             if (!append) existingBytes = 0L
 
             val body = resp.body ?: throw IOException("Empty response body")
-            val buffer = ByteArray(256 * 1024)
+            val buffer = ByteArray(512 * 1024)
             var totalWritten = existingBytes
             var lastEmitMs = System.currentTimeMillis()
             var windowBytes = 0L
 
-            BufferedInputStream(body.byteStream(), 256 * 1024).use { input ->
-                BufferedOutputStream(FileOutputStream(partFile, append), 256 * 1024).use { out ->
+            BufferedInputStream(body.byteStream(), 512 * 1024).use { input ->
+                BufferedOutputStream(FileOutputStream(partFile, append), 512 * 1024).use { out ->
                     while (currentCoroutineContext().isActive) {
                         val read = input.read(buffer)
                         if (read == -1) break
@@ -880,10 +880,10 @@ class DownloadEngine(
             }
         }
 
-        val buffer = ByteArray(512 * 1024)
+        val buffer = ByteArray(1024 * 1024)
         var totalMerged = 0L
 
-        BufferedOutputStream(FileOutputStream(destination, false), 512 * 1024).use { out ->
+        BufferedOutputStream(FileOutputStream(destination, false), 1024 * 1024).use { out ->
             for (chunk in sorted) {
                 val partFile = File(chunkDir, chunk.tempFileName)
                 if (!partFile.exists()) {
@@ -895,7 +895,7 @@ class DownloadEngine(
                         "Chunk ${chunk.index} size mismatch: expected $expectedChunkLen, found ${partFile.length()}"
                     )
                 }
-                BufferedInputStream(FileInputStream(partFile), 512 * 1024).use { input ->
+                BufferedInputStream(FileInputStream(partFile), 1024 * 1024).use { input ->
                     while (true) {
                         val read = input.read(buffer)
                         if (read == -1) break

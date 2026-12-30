@@ -70,8 +70,10 @@ fun HomeScreen(
     onPause: (String) -> Unit,
     onResume: (String) -> Unit,
     onOpenDownloads: () -> Unit,
-    ottUpdateCount: Int = 0,
-    onOpenMovies: () -> Unit = {},
+    onOpenBatch: () -> Unit = {},
+    detectedClipboardUrl: String? = null,
+    onDownloadClipboardUrl: (String) -> Unit = {},
+    onDismissClipboardUrl: () -> Unit = {},
     onShowAbout: () -> Unit = {}
 ) {
     val activeDownloads = downloads.filter { it.status.isActive }
@@ -140,17 +142,17 @@ fun HomeScreen(
                         )
                     }
 
-                    // Movies & OTT Discovery shortcut
+                    // Batch Multi-URL shortcut
                     Row(
                         modifier = Modifier
                             .clip(RoundedCornerShape(20.dp))
                             .background(VelocityColors.ElectricBlueDim)
-                            .clickable { onOpenMovies() }
+                            .clickable { onOpenBatch() }
                             .padding(horizontal = 10.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = if (ottUpdateCount > 0) "Movies ($ottUpdateCount)" else "Movies",
+                            text = "Batch",
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
                             color = VelocityColors.ElectricBlueLight
@@ -187,6 +189,52 @@ fun HomeScreen(
                                 modifier = Modifier.size(13.dp)
                             )
                         }
+                    }
+                }
+            }
+        }
+
+        if (!detectedClipboardUrl.isNullOrBlank()) {
+            item {
+                GlassCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    borderColor = VelocityColors.ElectricBlue.copy(alpha = 0.55f)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                            Text(
+                                text = "Copied Link Detected",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = VelocityColors.ElectricBlueLight
+                            )
+                            Text(
+                                text = detectedClipboardUrl,
+                                fontSize = 11.sp,
+                                color = VelocityColors.TextSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        Button(
+                            onClick = { onDownloadClipboardUrl(detectedClipboardUrl) },
+                            colors = ButtonDefaults.buttonColors(containerColor = VelocityColors.ElectricBlue)
+                        ) {
+                            Text("TURBO", color = Color(0xFF031326), fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                        }
+                        Spacer(Modifier.width(4.dp))
+                        Text(
+                            text = "✕",
+                            fontSize = 14.sp,
+                            color = VelocityColors.TextMuted,
+                            modifier = Modifier
+                                .clickable { onDismissClipboardUrl() }
+                                .padding(horizontal = 6.dp, vertical = 4.dp)
+                        )
                     }
                 }
             }

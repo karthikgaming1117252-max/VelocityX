@@ -1,10 +1,7 @@
 package com.velocityx.app.ui.screens
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -13,26 +10,17 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -40,8 +28,6 @@ import androidx.compose.ui.unit.sp
 import com.velocityx.app.BuildConfig
 import com.velocityx.app.core.model.AppSettings
 import com.velocityx.app.core.model.EngineMode
-import com.velocityx.app.core.movies.MovieLanguage
-import com.velocityx.app.core.movies.MoviesConfig
 import com.velocityx.app.ui.components.GlassCard
 import com.velocityx.app.ui.components.ModeSelectorRow
 import com.velocityx.app.ui.theme.VelocityColors
@@ -51,10 +37,6 @@ fun SettingsScreen(
     settings: AppSettings,
     hasNotificationPermission: Boolean,
     downloadPath: String,
-    moviesConfig: MoviesConfig = MoviesConfig(),
-    onUpdateMoviesConfig: ((MoviesConfig) -> MoviesConfig) -> Unit = {},
-    onOpenMovies: () -> Unit = {},
-    onOpenExternal: (String) -> Unit = {},
     onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit,
     onRequestNotificationPermission: () -> Unit,
     onClearCompletedHistory: () -> Unit,
@@ -71,7 +53,7 @@ fun SettingsScreen(
             Spacer(Modifier.height(10.dp))
             Text("Settings", style = MaterialTheme.typography.headlineMedium)
             Text(
-                text = "Configure engine, reliability, security & movies",
+                text = "Configure MAX-speed engine, reliability & storage",
                 style = MaterialTheme.typography.bodySmall,
                 color = VelocityColors.TextSecondary
             )
@@ -79,7 +61,7 @@ fun SettingsScreen(
 
         item {
             GlassCard(modifier = Modifier.fillMaxWidth()) {
-                Text("Download Engine", style = MaterialTheme.typography.titleMedium)
+                Text("Download Engine (MAX 64 Streams)", style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.height(10.dp))
                 Text("Default Mode", style = MaterialTheme.typography.labelMedium)
                 Spacer(Modifier.height(6.dp))
@@ -97,9 +79,9 @@ fun SettingsScreen(
                 Slider(
                     value = settings.maxConnectionsPerDownload.toFloat(),
                     onValueChange = { value ->
-                        onUpdateSettings { it.copy(maxConnectionsPerDownload = value.toInt().coerceIn(1, 32)) }
+                        onUpdateSettings { it.copy(maxConnectionsPerDownload = value.toInt().coerceIn(1, 64)) }
                     },
-                    valueRange = 1f..32f,
+                    valueRange = 1f..64f,
                     colors = SliderDefaults.colors(
                         thumbColor = VelocityColors.ElectricBlue,
                         activeTrackColor = VelocityColors.ElectricBlue
@@ -131,9 +113,9 @@ fun SettingsScreen(
                     Slider(
                         value = settings.customConnectionLimit.toFloat(),
                         onValueChange = { value ->
-                            onUpdateSettings { it.copy(customConnectionLimit = value.toInt().coerceIn(1, 32)) }
+                            onUpdateSettings { it.copy(customConnectionLimit = value.toInt().coerceIn(1, 64)) }
                         },
-                        valueRange = 1f..32f,
+                        valueRange = 1f..64f,
                         colors = SliderDefaults.colors(
                             thumbColor = VelocityColors.ElectricBlueLight,
                             activeTrackColor = VelocityColors.ElectricBlueLight
@@ -202,9 +184,9 @@ fun SettingsScreen(
                 Spacer(Modifier.height(6.dp))
                 Text(
                     text = if (hasNotificationPermission) {
-                        "Permission granted — foreground progress & OTT alerts enabled."
+                        "Permission granted — foreground progress notifications enabled."
                     } else {
-                        "Permission required on Android 13+ for live download progress & OTT alerts."
+                        "Permission required on Android 13+ for live download progress notifications."
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = if (hasNotificationPermission) VelocityColors.Success else VelocityColors.Warning
@@ -217,123 +199,6 @@ fun SettingsScreen(
                     ) {
                         Text("Grant Permission", color = Color(0xFF031326), fontWeight = FontWeight.Bold)
                     }
-                }
-            }
-        }
-
-        item {
-            var apiKeyInput by remember(moviesConfig.tmdbApiKey) {
-                mutableStateOf(moviesConfig.tmdbApiKey)
-            }
-            var savedMsg by remember { mutableStateOf<String?>(null) }
-            val fieldColors = OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = VelocityColors.ElectricBlue,
-                unfocusedBorderColor = VelocityColors.GlassBorder,
-                focusedTextColor = VelocityColors.TextPrimary,
-                unfocusedTextColor = VelocityColors.TextPrimary,
-                focusedLabelColor = VelocityColors.ElectricBlueLight,
-                unfocusedLabelColor = VelocityColors.TextSecondary,
-                cursorColor = VelocityColors.ElectricBlue
-            )
-
-            GlassCard(
-                modifier = Modifier.fillMaxWidth(),
-                borderColor = VelocityColors.ElectricBlue.copy(alpha = 0.35f)
-            ) {
-                Text("Movies & OTT Discovery (Ad-Free)", style = MaterialTheme.typography.titleMedium)
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    text = "Archive.org free downloads work instantly with no key. Add a free TMDB API key to unlock live Malayalam, Telugu, Tamil, Hindi, English & worldwide new releases and auto-updates when they hit OTT in India.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = VelocityColors.TextSecondary
-                )
-                Spacer(Modifier.height(10.dp))
-                OutlinedTextField(
-                    value = apiKeyInput,
-                    onValueChange = {
-                        apiKeyInput = it
-                        savedMsg = null
-                    },
-                    label = { Text("TMDB API Key (free, v3)") },
-                    singleLine = true,
-                    colors = fieldColors,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Spacer(Modifier.height(8.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Button(
-                        onClick = {
-                            onUpdateMoviesConfig { it.copy(tmdbApiKey = apiKeyInput.trim()) }
-                            savedMsg = if (apiKeyInput.isBlank()) "TMDB key cleared" else "TMDB key saved!"
-                        },
-                        modifier = Modifier.weight(1f),
-                        colors = ButtonDefaults.buttonColors(containerColor = VelocityColors.ElectricBlue)
-                    ) {
-                        Text("Save Key", color = Color(0xFF031326), fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                    }
-                    Button(
-                        onClick = { onOpenExternal("https://www.themoviedb.org/settings/api") },
-                        modifier = Modifier.weight(1f),
-                        colors = ButtonDefaults.buttonColors(containerColor = VelocityColors.SurfaceElevated)
-                    ) {
-                        Text("Get Free Key", fontSize = 12.sp, color = VelocityColors.TextPrimary)
-                    }
-                }
-                if (!savedMsg.isNullOrBlank()) {
-                    Spacer(Modifier.height(6.dp))
-                    Text(savedMsg.orEmpty(), fontSize = 11.sp, color = VelocityColors.Success)
-                }
-                Spacer(Modifier.height(10.dp))
-                Text("Default Movie Language", style = MaterialTheme.typography.labelMedium)
-                Spacer(Modifier.height(6.dp))
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    MovieLanguage.entries.forEach { lang ->
-                        val selected = moviesConfig.defaultLanguage == lang
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(
-                                    if (selected) VelocityColors.ElectricBlueDim
-                                    else VelocityColors.SurfaceElevated
-                                )
-                                .clickable {
-                                    onUpdateMoviesConfig { it.copy(defaultLanguage = lang) }
-                                }
-                                .padding(horizontal = 10.dp, vertical = 6.dp)
-                        ) {
-                            Text(
-                                text = lang.displayName,
-                                fontSize = 11.sp,
-                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                color = if (selected) VelocityColors.ElectricBlueLight else VelocityColors.TextSecondary
-                            )
-                        }
-                    }
-                }
-                Spacer(Modifier.height(6.dp))
-                SettingToggleRow(
-                    title = "Auto-Check OTT Updates",
-                    subtitle = "Checks watchlisted movies every 12h for new India OTT releases",
-                    checked = moviesConfig.autoCheckOttUpdates,
-                    onCheckedChange = { checked ->
-                        onUpdateMoviesConfig { it.copy(autoCheckOttUpdates = checked) }
-                    }
-                )
-                Spacer(Modifier.height(6.dp))
-                Button(
-                    onClick = onOpenMovies,
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.buttonColors(containerColor = VelocityColors.SurfaceElevated)
-                ) {
-                    Text("Open Movies Tab", fontSize = 12.sp, color = VelocityColors.ElectricBlueLight, fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -372,7 +237,7 @@ fun SettingsScreen(
                 Text("About Velocity X", style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    text = "v${BuildConfig.VERSION_NAME} (build ${BuildConfig.VERSION_CODE}) • Created by KARTHIK • Real multi-connection HTTP/1.1 range engine with ad-free Archive.org & TMDB OTT discovery.",
+                    text = "v${BuildConfig.VERSION_NAME} (build ${BuildConfig.VERSION_CODE}) • Created by KARTHIK • Up to 64 parallel HTTP/1.1 TCP streams, 4 MB socket buffers, 512 KB chunk / 1 MB merge I/O, auto clipboard detection & batch queue.",
                     style = MaterialTheme.typography.bodySmall,
                     color = VelocityColors.TextMuted
                 )

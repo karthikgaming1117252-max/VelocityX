@@ -20,10 +20,10 @@ enum class DownloadStatus {
 
 enum class EngineMode(val displayName: String, val maxCap: Int, val description: String) {
     AUTO("AUTO", 32, "Automatically selects the best sustainable configuration"),
-    TURBO("TURBO", 32, "Prioritises maximum throughput within server and device limits"),
+    TURBO("TURBO", 64, "Prioritises maximum throughput with up to 64 parallel streams"),
     STABLE("STABLE", 4, "Prioritises reliable downloads and safe recovery"),
     SINGLE("SINGLE", 1, "Uses one connection for maximum compatibility"),
-    CUSTOM("CUSTOM", 32, "Uses your configured connection limit and concurrency")
+    CUSTOM("CUSTOM", 64, "Uses your configured connection limit and concurrency")
 }
 
 enum class DownloadPriority(val weight: Int, val label: String) {
@@ -183,16 +183,16 @@ data class DiagnosticsSnapshot(
 
 data class AppSettings(
     val defaultMode: EngineMode = EngineMode.TURBO,
-    val maxConnectionsPerDownload: Int = 32,
+    val maxConnectionsPerDownload: Int = 48,
     val maxConcurrentDownloads: Int = 4,
-    val customConnectionLimit: Int = 16,
+    val customConnectionLimit: Int = 32,
     val customConcurrentLimit: Int = 3,
     val wifiOnly: Boolean = false,
     val allowMobileData: Boolean = true,
     val autoResumeOnReconnect: Boolean = true,
     val batteryAwareThrottle: Boolean = false,
     val safeBrowsingEnabled: Boolean = true,
-    val customUserAgent: String = "VelocityX/2.1 (Android)"
+    val customUserAgent: String = "VelocityX/2.9 (Android)"
 )
 
 data class BrowserTab(

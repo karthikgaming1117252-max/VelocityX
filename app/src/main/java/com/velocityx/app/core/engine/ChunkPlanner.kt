@@ -33,8 +33,8 @@ object ChunkPlanner {
             )
         }
 
-        val maxBySize = (totalBytes / MIN_CHUNK_SIZE_BYTES).coerceAtMost(32L).toInt().coerceAtLeast(1)
-        val count = desiredConnections.coerceIn(1, 32).coerceAtMost(maxBySize)
+        val maxBySize = (totalBytes / MIN_CHUNK_SIZE_BYTES).coerceAtMost(64L).toInt().coerceAtLeast(1)
+        val count = desiredConnections.coerceIn(1, 64).coerceAtMost(maxBySize)
         if (count == 1) {
             return listOf(
                 DownloadChunk(

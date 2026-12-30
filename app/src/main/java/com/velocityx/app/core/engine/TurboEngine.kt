@@ -66,10 +66,10 @@ class RollingThroughputTracker(private val windowMs: Long = 5_000L) {
  * respects server throttling (429/503), network type, battery, and memory pressure.
  */
 class TurboEngine(
-    private val adjustCooldownMs: Long = 1_200L,
-    private val stallThresholdSeconds: Long = 10L
+    private val adjustCooldownMs: Long = 800L,
+    private val stallThresholdSeconds: Long = 8L
 ) {
-    val connectionLadder: List<Int> = listOf(1, 2, 4, 8, 16, 32)
+    val connectionLadder: List<Int> = listOf(1, 2, 4, 8, 16, 32, 48, 64)
 
     fun isConnectionStalled(lastProgressTimeMs: Long, nowMs: Long): Boolean {
         return (nowMs - lastProgressTimeMs) >= stallThresholdSeconds * 1000L
@@ -105,18 +105,19 @@ class TurboEngine(
         }
 
         val cappedMax = computeHardCap(mode, userMaxConnections, network, batteryAware, lowMemoryPressure)
-        val sizeBound = (totalBytes / ChunkPlanner.MIN_CHUNK_SIZE_BYTES).coerceAtMost(32L).toInt().coerceAtLeast(1)
+        val sizeBound = (totalBytes / ChunkPlanner.MIN_CHUNK_SIZE_BYTES).coerceAtMost(64L).toInt().coerceAtLeast(1)
 
         val desired = when (mode) {
             EngineMode.SINGLE -> 1
             EngineMode.STABLE -> 4
-            EngineMode.CUSTOM -> userMaxConnections.coerceIn(1, 32)
+            EngineMode.CUSTOM -> userMaxConnections.coerceIn(1, 64)
             EngineMode.AUTO -> when {
                 totalBytes >= 32L * 1024L * 1024L -> 16
                 totalBytes >= 4L * 1024L * 1024L -> 8
                 else -> 4
             }
             EngineMode.TURBO -> when {
+                totalBytes >= 64L * 1024L * 1024L -> 48
                 totalBytes >= 16L * 1024L * 1024L -> 32
                 totalBytes >= 4L * 1024L * 1024L -> 16
                 else -> 8
@@ -219,7 +220,7 @@ class TurboEngine(
         batteryAware: Boolean,
         lowMemoryPressure: Boolean
     ): Int {
-        var cap = minOf(mode.maxCap, userMaxConnections.coerceIn(1, 32))
+        var cap = minOf(mode.maxCap, userMaxConnections.coerceIn(1, 64))
         if ((network.type == NetworkType.CELLULAR || network.isMetered) &&
             mode != EngineMode.TURBO && mode != EngineMode.CUSTOM
         ) {

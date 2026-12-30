@@ -17,26 +17,26 @@ class SettingsRepository(context: Context) {
         val modeName = prefs.getString("default_mode", EngineMode.TURBO.name) ?: EngineMode.TURBO.name
         return AppSettings(
             defaultMode = runCatching { EngineMode.valueOf(modeName) }.getOrDefault(EngineMode.TURBO),
-            maxConnectionsPerDownload = prefs.getInt("max_connections", 32).coerceIn(1, 32),
+            maxConnectionsPerDownload = prefs.getInt("max_connections", 48).coerceIn(1, 64),
             maxConcurrentDownloads = prefs.getInt("max_concurrent", 4).coerceIn(1, 8),
-            customConnectionLimit = prefs.getInt("custom_connections", 16).coerceIn(1, 32),
+            customConnectionLimit = prefs.getInt("custom_connections", 32).coerceIn(1, 64),
             customConcurrentLimit = prefs.getInt("custom_concurrent", 3).coerceIn(1, 8),
             wifiOnly = prefs.getBoolean("wifi_only", false),
             allowMobileData = prefs.getBoolean("allow_mobile_data", true),
             autoResumeOnReconnect = prefs.getBoolean("auto_resume", true),
             batteryAwareThrottle = prefs.getBoolean("battery_throttle", false),
             safeBrowsingEnabled = prefs.getBoolean("safe_browsing", true),
-            customUserAgent = prefs.getString("user_agent", "VelocityX/2.1 (Android)")
-                ?.ifBlank { "VelocityX/2.1 (Android)" } ?: "VelocityX/2.1 (Android)"
+            customUserAgent = prefs.getString("user_agent", "VelocityX/2.9 (Android)")
+                ?.ifBlank { "VelocityX/2.9 (Android)" } ?: "VelocityX/2.9 (Android)"
         )
     }
 
     fun update(transform: (AppSettings) -> AppSettings) {
         val next = transform(_settings.value).let {
             it.copy(
-                maxConnectionsPerDownload = it.maxConnectionsPerDownload.coerceIn(1, 32),
+                maxConnectionsPerDownload = it.maxConnectionsPerDownload.coerceIn(1, 64),
                 maxConcurrentDownloads = it.maxConcurrentDownloads.coerceIn(1, 8),
-                customConnectionLimit = it.customConnectionLimit.coerceIn(1, 32),
+                customConnectionLimit = it.customConnectionLimit.coerceIn(1, 64),
                 customConcurrentLimit = it.customConcurrentLimit.coerceIn(1, 8)
             )
         }

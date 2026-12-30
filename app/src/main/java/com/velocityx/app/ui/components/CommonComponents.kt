@@ -545,11 +545,11 @@ fun AboutCreditsDialog(onDismiss: () -> Unit) {
                 )
                 BuildDetailLine("Version", "v${com.velocityx.app.BuildConfig.VERSION_NAME} (build ${com.velocityx.app.BuildConfig.VERSION_CODE})")
                 BuildDetailLine("Android", "Min Android 10 (API 29) • Target Android 16 (API 36)")
-                BuildDetailLine("Engine", "HTTP/1.1 Parallel Range (up to 32 TCP streams)")
-                BuildDetailLine("TCP Tuning", "2 MB SO_RCVBUF • 256 KB SO_SNDBUF • TCP_NODELAY")
-                BuildDetailLine("I/O Buffers", "256 KB chunk • 512 KB merge • Zero-copy single")
+                BuildDetailLine("Engine", "HTTP/1.1 Parallel Range (up to 64 TCP streams)")
+                BuildDetailLine("TCP Tuning", "4 MB SO_RCVBUF • 512 KB SO_SNDBUF • TCP_NODELAY")
+                BuildDetailLine("I/O Buffers", "512 KB chunk • 1 MB merge • Zero-copy single")
                 BuildDetailLine("Large Files", "64-bit offsets (4 GB+ / 50 GB+ supported)")
-                BuildDetailLine("Movies", "Ad-free Archive.org & TMDB OTT Finder (India)")
+                BuildDetailLine("Power Tools", "Auto Clipboard Detect • Batch Multi-URL Queue")
                 BuildDetailLine("Media", "Non-DRM HLS (.m3u8) • Watch While Downloading")
                 BuildDetailLine("Storage", "Auto-save to Downloads/Velocity X/ • Synced delete")
                 BuildDetailLine("Security", "SHA-256 verification • Path-traversal protection")
@@ -576,4 +576,112 @@ private fun BuildDetailLine(label: String, value: String) {
         Spacer(Modifier.width(8.dp))
         Text(value, fontSize = 11.sp, fontWeight = FontWeight.Medium, color = VelocityColors.TextPrimary)
     }
+}
+
+@Composable
+fun BatchDownloadDialog(
+    defaultMode: EngineMode = EngineMode.TURBO,
+    onDismiss: () -> Unit,
+    onAddBatch: (urls: List<String>, mode: EngineMode) -> Unit
+) {
+    val clipboard = LocalClipboardManager.current
+    var rawText by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    val parsedUrls = remember(rawText) {
+        rawText.lineSequence()
+            .mapNotNull { line -> SecurityUtils.extractUrlFromText(line.trim()) ?: line.trim().takeIf { it.startsWith("http://", true) || it.startsWith("https://", true) } }
+            .distinct()
+            .toList()
+    }
+
+    val fieldColors = OutlinedTextFieldDefaults.colors(
+        focusedBorderColor = VelocityColors.ElectricBlue,
+        unfocusedBorderColor = VelocityColors.GlassBorder,
+        focusedTextColor = VelocityColors.TextPrimary,
+        unfocusedTextColor = VelocityColors.TextPrimary,
+        focusedLabelColor = VelocityColors.ElectricBlueLight,
+        unfocusedLabelColor = VelocityColors.TextSecondary,
+        cursorColor = VelocityColors.ElectricBlue
+    )
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = VelocityColors.Surface,
+        title = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Rounded.Bolt, contentDescription = null, tint = VelocityColors.ElectricBlue)
+                Spacer(Modifier.width(8.dp))
+                Text("Batch Download Queue", style = MaterialTheme.typography.titleMedium)
+            }
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    text = "Paste multiple HTTP/HTTPS/.m3u8 links (one per line) to queue all of them in ${defaultMode.displayName} mode.",
+                    fontSize = 12.sp,
+                    color = VelocityColors.TextSecondary
+                )
+                OutlinedTextField(
+                    value = rawText,
+                    onValueChange = {
+                        rawText = it
+                        error = null
+                    },
+                    label = { Text("Download URLs (one per line)") },
+                    minLines = 4,
+                    maxLines = 8,
+                    colors = fieldColors,
+                    trailingIcon = {
+                        IconButton(onClick = {
+                            val pasted = clipboard.getText()?.text
+                            if (!pasted.isNullOrBlank()) {
+                                rawText = if (rawText.isBlank()) pasted else "$rawText\n$pasted"
+                                error = null
+                            }
+                        }) {
+                            Icon(
+                                Icons.Rounded.ContentPaste,
+                                contentDescription = "Paste URLs",
+                                tint = VelocityColors.ElectricBlueLight
+                            )
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Text(
+                    text = "${parsedUrls.size} valid link(s) detected",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = if (parsedUrls.isNotEmpty()) VelocityColors.Success else VelocityColors.TextMuted
+                )
+                if (!error.isNullOrBlank()) {
+                    Text(error.orEmpty(), fontSize = 11.sp, color = VelocityColors.Danger)
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    if (parsedUrls.isEmpty()) {
+                        error = "Paste at least one valid HTTP/HTTPS URL."
+                        return@Button
+                    }
+                    onAddBatch(parsedUrls, defaultMode)
+                },
+                colors = ButtonDefaults.buttonColors(containerColor = VelocityColors.ElectricBlue)
+            ) {
+                Text(
+                    text = if (parsedUrls.size > 1) "Queue ${parsedUrls.size} Links" else "Queue All",
+                    color = Color(0xFF031326),
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel", color = VelocityColors.TextSecondary)
+            }
+        }
+    )
 }
