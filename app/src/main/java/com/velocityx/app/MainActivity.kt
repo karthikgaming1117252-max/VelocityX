@@ -166,6 +166,7 @@ private fun VelocityXRoot(
 
     var selectedTab by remember { mutableStateOf(VelocityTab.HOME) }
     var showAddDialog by remember { mutableStateOf(false) }
+    var showAboutDialog by remember { mutableStateOf(false) }
     var showBotInbox by remember { mutableStateOf(false) }
     var playingDownloadId by remember { mutableStateOf<String?>(null) }
     var isBotSyncing by remember { mutableStateOf(false) }
@@ -438,7 +439,8 @@ private fun VelocityXRoot(
                     onResume = { app.downloadManager.resumeDownload(it) },
                     onOpenDownloads = { selectedTab = VelocityTab.DOWNLOADS },
                     botInboxCount = telegramInbox.size,
-                    onOpenBotInbox = { showBotInbox = true }
+                    onOpenBotInbox = { showBotInbox = true },
+                    onShowAbout = { showAboutDialog = true }
                 )
 
                 VelocityTab.BROWSER -> BrowserScreen(
@@ -626,6 +628,12 @@ private fun VelocityXRoot(
                     Toast.makeText(context, err.message ?: "Failed to queue download", Toast.LENGTH_SHORT).show()
                 }
             }
+        )
+    }
+
+    if (showAboutDialog) {
+        com.velocityx.app.ui.components.AboutCreditsDialog(
+            onDismiss = { showAboutDialog = false }
         )
     }
 }

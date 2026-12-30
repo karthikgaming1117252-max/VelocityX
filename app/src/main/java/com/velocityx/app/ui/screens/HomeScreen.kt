@@ -21,6 +21,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.BatteryChargingFull
 import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Wifi
@@ -70,7 +71,8 @@ fun HomeScreen(
     onResume: (String) -> Unit,
     onOpenDownloads: () -> Unit,
     botInboxCount: Int = 0,
-    onOpenBotInbox: () -> Unit = {}
+    onOpenBotInbox: () -> Unit = {},
+    onShowAbout: () -> Unit = {}
 ) {
     val activeDownloads = downloads.filter { it.status.isActive }
     val queuedCount = downloads.count { it.status == DownloadStatus.QUEUED }
@@ -121,7 +123,23 @@ fun HomeScreen(
                     )
                 }
 
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    // About & Credits (i) icon
+                    IconButton(
+                        onClick = onShowAbout,
+                        modifier = Modifier
+                            .size(30.dp)
+                            .clip(CircleShape)
+                            .background(VelocityColors.SurfaceElevated)
+                    ) {
+                        Icon(
+                            imageVector = androidx.compose.material.icons.Icons.Rounded.Info,
+                            contentDescription = "About & Credits",
+                            tint = VelocityColors.ElectricBlueLight,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+
                     // Bot Inbox shortcut
                     Row(
                         modifier = Modifier

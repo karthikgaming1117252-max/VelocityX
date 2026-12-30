@@ -23,6 +23,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.ContentPaste
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -492,4 +493,91 @@ fun AddDownloadDialog(
             }
         }
     )
+}
+
+@Composable
+fun AboutCreditsDialog(onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = VelocityColors.Surface,
+        title = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Rounded.Info, contentDescription = null, tint = VelocityColors.ElectricBlue)
+                Spacer(Modifier.width(8.dp))
+                Text("About Velocity X", style = MaterialTheme.typography.titleMedium)
+            }
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                GlassCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    cornerRadius = 12.dp,
+                    borderColor = VelocityColors.ElectricBlue.copy(alpha = 0.35f)
+                ) {
+                    Text(
+                        text = "CREATED BY",
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 0.8.sp,
+                        color = VelocityColors.TextMuted
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = "KARTHIK",
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Black,
+                        letterSpacing = 1.2.sp,
+                        color = VelocityColors.ElectricBlueLight
+                    )
+                    Text(
+                        text = "Telegram Bot: @karthik_velocityx_bot",
+                        fontSize = 11.sp,
+                        color = VelocityColors.TextSecondary
+                    )
+                    Text(
+                        text = "GitHub: karthikgaming1117252-max/VelocityX",
+                        fontSize = 11.sp,
+                        color = VelocityColors.TextMuted
+                    )
+                }
+
+                Text(
+                    text = "BUILD DETAILS",
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 0.8.sp,
+                    color = VelocityColors.TextMuted
+                )
+                BuildDetailLine("Version", "v${com.velocityx.app.BuildConfig.VERSION_NAME} (build ${com.velocityx.app.BuildConfig.VERSION_CODE})")
+                BuildDetailLine("Android", "Min Android 10 (API 29) • Target Android 16 (API 36)")
+                BuildDetailLine("Engine", "HTTP/1.1 Parallel Range (up to 32 TCP streams)")
+                BuildDetailLine("TCP Tuning", "2 MB SO_RCVBUF • 256 KB SO_SNDBUF • TCP_NODELAY")
+                BuildDetailLine("I/O Buffers", "256 KB chunk • 512 KB merge • Zero-copy single")
+                BuildDetailLine("Large Files", "64-bit offsets (4 GB+ / 50 GB+ supported)")
+                BuildDetailLine("Media", "Non-DRM HLS (.m3u8) • Watch While Downloading")
+                BuildDetailLine("Storage", "Auto-save to Downloads/Velocity X/ • Synced delete")
+                BuildDetailLine("Security", "SHA-256 verification • Path-traversal protection")
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = onDismiss,
+                colors = ButtonDefaults.buttonColors(containerColor = VelocityColors.ElectricBlue)
+            ) {
+                Text("Close", color = Color(0xFF031326), fontWeight = FontWeight.Bold)
+            }
+        }
+    )
+}
+
+@Composable
+private fun BuildDetailLine(label: String, value: String) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Text(label, fontSize = 11.sp, color = VelocityColors.TextMuted)
+        Spacer(Modifier.width(8.dp))
+        Text(value, fontSize = 11.sp, fontWeight = FontWeight.Medium, color = VelocityColors.TextPrimary)
+    }
 }
