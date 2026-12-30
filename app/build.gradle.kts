@@ -14,8 +14,8 @@ android {
         applicationId = "com.velocityx.app"
         minSdk = 29
         targetSdk = 36
-        versionCode = 6
-        versionName = "2.4.1"
+        versionCode = 7
+        versionName = "2.5.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {

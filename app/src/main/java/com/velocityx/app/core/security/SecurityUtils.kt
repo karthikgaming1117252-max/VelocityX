@@ -275,6 +275,18 @@ object SecurityUtils {
     }
 
     /**
+     * Returns true when a file's extension or MIME type is playable audio/video.
+     */
+    fun isPlayableMedia(fileName: String, mimeType: String? = null): Boolean {
+        val cleanMime = mimeType?.substringBefore(';')?.trim()?.lowercase(Locale.ROOT)
+        if (cleanMime != null && (cleanMime.startsWith("video/") || cleanMime.startsWith("audio/"))) {
+            return true
+        }
+        val ext = fileName.substringAfterLast('.', "").lowercase(Locale.ROOT)
+        return ext in setOf("mp4", "mkv", "webm", "mov", "m4v", "3gp", "ts", "mp3", "m4a", "wav", "ogg", "flac", "aac")
+    }
+
+    /**
      * Extracts the first valid HTTP/HTTPS URL from shared plain text.
      */
     fun extractUrlFromText(text: String?): String? {

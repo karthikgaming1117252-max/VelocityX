@@ -114,21 +114,23 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun openCompletedFile(item: DownloadItem) {
-        val targetUri = if (!item.publicUri.isNullOrBlank()) {
-            android.net.Uri.parse(item.publicUri)
-        } else {
-            val file = File(item.savePath)
-            if (!file.exists()) {
-                Toast.makeText(this, "File not found in Velocity X folder", Toast.LENGTH_SHORT).show()
-                return
+        val targetUri = when {
+            !item.publicUri.isNullOrBlank() -> android.net.Uri.parse(item.publicUri)
+            item.status == com.velocityx.app.core.model.DownloadStatus.COMPLETED -> {
+                val file = File(item.savePath)
+                if (!file.exists()) {
+                    Toast.makeText(this, "File not found in Velocity X folder", Toast.LENGTH_SHORT).show()
+                    return
+                }
+                FileProvider.getUriForFile(this, "${packageName}.fileprovider", file)
             }
-            FileProvider.getUriForFile(this, "${packageName}.fileprovider", file)
+            else -> android.net.Uri.parse(item.finalUrl?.ifBlank { null } ?: item.url)
         }
 
         runCatching {
             val viewIntent = Intent(Intent.ACTION_VIEW).apply {
                 setDataAndType(targetUri, item.mimeType.ifBlank { "*/*" })
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                if (targetUri.scheme == "content") addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
             startActivity(Intent.createChooser(viewIntent, "Open with"))
         }.onFailure {
@@ -165,6 +167,7 @@ private fun VelocityXRoot(
     var selectedTab by remember { mutableStateOf(VelocityTab.HOME) }
     var showAddDialog by remember { mutableStateOf(false) }
     var showBotInbox by remember { mutableStateOf(false) }
+    var playingDownloadId by remember { mutableStateOf<String?>(null) }
     var isBotSyncing by remember { mutableStateOf(false) }
     var telegramStatusMessage by remember { mutableStateOf<String?>(null) }
     var prefillUrl by remember { mutableStateOf("") }
@@ -237,7 +240,14 @@ private fun VelocityXRoot(
                 .background(VelocityColors.Background)
                 .padding(innerPadding)
         ) {
-            if (showBotInbox) {
+            val playingItem = playingDownloadId?.let { id -> downloads.firstOrNull { it.id == id } }
+            if (playingItem != null) {
+                com.velocityx.app.ui.screens.VideoPlayerScreen(
+                    item = playingItem,
+                    onBack = { playingDownloadId = null },
+                    onOpenExternal = onOpenCompletedFile
+                )
+            } else if (showBotInbox) {
                 com.velocityx.app.ui.screens.BotInboxScreen(
                     config = telegramConfig,
                     items = telegramInbox,
@@ -395,6 +405,7 @@ private fun VelocityXRoot(
                         }
                     },
                     onOpenFile = onOpenCompletedFile,
+                    onWatch = { item -> playingDownloadId = item.id },
                     onDelete = { id, deleteDisk -> app.downloadManager.deleteDownload(id, deleteDisk) }
                 )
 

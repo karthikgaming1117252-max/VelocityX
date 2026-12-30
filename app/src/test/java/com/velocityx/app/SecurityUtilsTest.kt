@@ -77,4 +77,15 @@ class SecurityUtilsTest {
         val (_, bad) = SecurityUtils.verifySha256(file, "0".repeat(64))
         assertFalse(bad)
     }
+
+    @Test
+    fun isPlayableMedia_detectsVideoAndAudioFiles() {
+        assertTrue(SecurityUtils.isPlayableMedia("movie.mp4"))
+        assertTrue(SecurityUtils.isPlayableMedia("show.mkv"))
+        assertTrue(SecurityUtils.isPlayableMedia("stream.ts"))
+        assertTrue(SecurityUtils.isPlayableMedia("song.mp3"))
+        assertTrue(SecurityUtils.isPlayableMedia("unknown.bin", "video/mp4"))
+        assertFalse(SecurityUtils.isPlayableMedia("game.xapk", "application/octet-stream"))
+        assertFalse(SecurityUtils.isPlayableMedia("archive.zip", "application/zip"))
+    }
 }

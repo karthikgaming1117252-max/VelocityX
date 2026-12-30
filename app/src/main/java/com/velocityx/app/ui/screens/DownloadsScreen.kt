@@ -83,6 +83,7 @@ fun DownloadsScreen(
     onCancel: (String) -> Unit,
     onRename: (String, String) -> Unit,
     onOpenFile: (DownloadItem) -> Unit,
+    onWatch: (DownloadItem) -> Unit = {},
     onDelete: (String, Boolean) -> Unit
 ) {
     var selectedFilter by remember { mutableStateOf(DownloadFilter.ALL) }
@@ -189,6 +190,7 @@ fun DownloadsScreen(
                         onCancel = { onCancel(item.id) },
                         onRename = { renameTarget = item },
                         onOpen = { onOpenFile(item) },
+                        onWatch = { onWatch(item) },
                         onDelete = { deleteTarget = item }
                     )
                 }
@@ -300,6 +302,7 @@ private fun DownloadDetailCard(
     onCancel: () -> Unit,
     onRename: () -> Unit,
     onOpen: () -> Unit,
+    onWatch: () -> Unit,
     onDelete: () -> Unit
 ) {
     GlassCard(modifier = Modifier.fillMaxWidth().clickable { onToggleExpand() }) {
@@ -432,16 +435,27 @@ private fun DownloadDetailCard(
             when {
                 item.status.isActive || item.status == DownloadStatus.QUEUED -> {
                     ActionPill(Icons.Rounded.Pause, "Pause", onPause)
-                    ActionPill(Icons.Rounded.Cancel, "Cancel", onCancel, VelocityColors.Warning)
+                    if (com.velocityx.app.core.security.SecurityUtils.isPlayableMedia(item.fileName, item.mimeType)) {
+                        ActionPill(Icons.Rounded.PlayArrow, "Watch", onWatch, VelocityColors.ElectricBlueLight)
+                    } else {
+                        ActionPill(Icons.Rounded.Cancel, "Cancel", onCancel, VelocityColors.Warning)
+                    }
                 }
                 item.status == DownloadStatus.PAUSED -> {
                     ActionPill(Icons.Rounded.PlayArrow, "Resume", onResume, VelocityColors.ElectricBlueLight)
-                    ActionPill(Icons.Rounded.Cancel, "Cancel", onCancel, VelocityColors.Warning)
+                    if (com.velocityx.app.core.security.SecurityUtils.isPlayableMedia(item.fileName, item.mimeType)) {
+                        ActionPill(Icons.Rounded.PlayArrow, "Watch", onWatch, VelocityColors.Success)
+                    } else {
+                        ActionPill(Icons.Rounded.Cancel, "Cancel", onCancel, VelocityColors.Warning)
+                    }
                 }
                 item.status == DownloadStatus.FAILED || item.status == DownloadStatus.CANCELED -> {
                     ActionPill(Icons.Rounded.Refresh, "Retry", onRetry, VelocityColors.ElectricBlueLight)
                 }
                 item.status == DownloadStatus.COMPLETED -> {
+                    if (com.velocityx.app.core.security.SecurityUtils.isPlayableMedia(item.fileName, item.mimeType)) {
+                        ActionPill(Icons.Rounded.PlayArrow, "Watch", onWatch, VelocityColors.ElectricBlueLight)
+                    }
                     ActionPill(Icons.Rounded.FolderOpen, "Open", onOpen, VelocityColors.Success)
                 }
             }
