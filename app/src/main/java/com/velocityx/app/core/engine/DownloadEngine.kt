@@ -649,15 +649,18 @@ class DownloadEngine(
                     return
                 }
 
+                val swarmUrls = (listOf(requestUrl) + item.mirrorUrls.filter { it.isNotBlank() }).distinct()
+                val chosenUrl = swarmUrls[(chunk.index + attempt) % swarmUrls.size]
+
                 val req = Request.Builder()
-                    .url(requestUrl)
+                    .url(chosenUrl)
                     .get()
                     .header("User-Agent", userAgent)
                     .header("Range", "bytes=$start-$end")
                     .apply {
                         if (!item.referer.isNullOrBlank()) header("Referer", item.referer)
                         if (!item.cookieHeader.isNullOrBlank()) header("Cookie", item.cookieHeader)
-                        if (!item.eTag.isNullOrBlank()) header("If-Range", item.eTag)
+                        if (!item.eTag.isNullOrBlank() && chosenUrl == requestUrl) header("If-Range", item.eTag)
                     }
                     .build()
 
@@ -666,7 +669,15 @@ class DownloadEngine(
                 val wifiClientForChunk = if (cellularClientForChunk == null) booster?.getWifiClientIfActive() else null
                 val effectiveClient = cellularClientForChunk ?: wifiClientForChunk ?: client
 
-                effectiveClient.newCall(req).execute().use { resp ->
+                // Anti-"stuck at 99%" hedged socket timeout tightening for tail chunks
+                val isTailChunk = item.totalBytes > 0L && (totalDownloadedRef.get().toDouble() / item.totalBytes.toDouble()) >= 0.90
+                val callClient = if (isTailChunk && attempt > 0) {
+                    effectiveClient.newBuilder()
+                        .readTimeout(12, java.util.concurrent.TimeUnit.SECONDS)
+                        .build()
+                } else effectiveClient
+
+                callClient.newCall(req).execute().use { resp ->
                     when (resp.code) {
                         206 -> {
                             validatePartialResponseOrThrow(resp, start, end)

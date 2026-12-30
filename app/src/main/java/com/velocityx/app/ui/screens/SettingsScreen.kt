@@ -43,6 +43,9 @@ fun SettingsScreen(
     onImportBackup: () -> Unit = {},
     dualBoostStatus: com.velocityx.app.core.network.DualBoostStatus = com.velocityx.app.core.network.DualBoostStatus(),
     onResetBoostUsage: () -> Unit = {},
+    webCockpitUrl: String? = null,
+    onToggleWebCockpit: () -> Unit = {},
+    onCopyWebCockpitUrl: (String) -> Unit = {},
     onClearCompletedHistory: () -> Unit,
     onClearBrowserHistory: () -> Unit
 ) {
@@ -292,6 +295,77 @@ fun SettingsScreen(
                     ) {
                         Text("Reset Usage", fontSize = 11.sp, color = VelocityColors.TextPrimary)
                     }
+                }
+            }
+        }
+
+        item {
+            GlassCard(
+                modifier = Modifier.fillMaxWidth(),
+                borderColor = if (webCockpitUrl != null) VelocityColors.Success.copy(alpha = 0.55f) else VelocityColors.ElectricBlue.copy(alpha = 0.35f)
+            ) {
+                Text("PC / Laptop Web Cockpit & Sync Drop", style = MaterialTheme.typography.titleMedium)
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = if (webCockpitUrl != null) {
+                        "LIVE on Wi-Fi: $webCockpitUrl"
+                    } else {
+                        "Open a live dark-mode Velocity X dashboard on any laptop/phone browser on your Wi-Fi to send links or drop files straight into Velocity X."
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (webCockpitUrl != null) VelocityColors.Success else VelocityColors.TextSecondary
+                )
+                Spacer(Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                    Button(
+                        onClick = onToggleWebCockpit,
+                        modifier = Modifier.weight(1f),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = if (webCockpitUrl != null) VelocityColors.Danger else VelocityColors.ElectricBlue
+                        )
+                    ) {
+                        Text(
+                            text = if (webCockpitUrl != null) "Stop Cockpit" else "Start Cockpit",
+                            fontSize = 12.sp,
+                            color = if (webCockpitUrl != null) Color.White else Color(0xFF031326),
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                    if (webCockpitUrl != null) {
+                        Button(
+                            onClick = { onCopyWebCockpitUrl(webCockpitUrl) },
+                            modifier = Modifier.weight(1f),
+                            colors = ButtonDefaults.buttonColors(containerColor = VelocityColors.SurfaceElevated)
+                        ) {
+                            Text("Copy URL", fontSize = 12.sp, color = VelocityColors.TextPrimary)
+                        }
+                    }
+                }
+            }
+        }
+
+        item {
+            GlassCard(modifier = Modifier.fillMaxWidth()) {
+                Text("Night-Owl Autopilot & Auto-Folders", style = MaterialTheme.typography.titleMedium)
+                Spacer(Modifier.height(4.dp))
+                SettingToggleRow(
+                    title = "Smart Auto-Folders",
+                    subtitle = "Auto-sort into Velocity X/{Videos,Apps,Archives,Docs}/",
+                    checked = settings.autoSortFolders,
+                    onCheckedChange = { checked -> onUpdateSettings { it.copy(autoSortFolders = checked) } }
+                )
+                SettingToggleRow(
+                    title = "Night-Owl Off-Peak Scheduler",
+                    subtitle = "Auto-resume queue between ${settings.nightOwlStartHour}:00 and ${settings.nightOwlEndHour}:00",
+                    checked = settings.nightOwlEnabled,
+                    onCheckedChange = { checked -> onUpdateSettings { it.copy(nightOwlEnabled = checked) } }
+                )
+                if (settings.nightOwlLastReport.isNotBlank()) {
+                    Text(
+                        text = settings.nightOwlLastReport,
+                        fontSize = 11.sp,
+                        color = VelocityColors.ElectricBlueLight
+                    )
                 }
             }
         }

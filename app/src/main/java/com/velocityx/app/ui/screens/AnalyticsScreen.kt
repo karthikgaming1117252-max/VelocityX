@@ -42,7 +42,8 @@ fun AnalyticsScreen(
     diagnostics: DiagnosticsSnapshot,
     peakSpeedBps: Long,
     domainProfiles: List<com.velocityx.app.core.engine.DomainSpeedProfile> = emptyList(),
-    onClearDomainProfiles: () -> Unit = {}
+    onClearDomainProfiles: () -> Unit = {},
+    onOpenSpeedRace: () -> Unit = {}
 ) {
     val activeDownloads = downloads.filter { it.status.isActive }
     val completedDownloads = downloads.filter { it.status == DownloadStatus.COMPLETED }
@@ -272,6 +273,34 @@ fun AnalyticsScreen(
                             )
                         }
                     }
+                }
+            }
+        }
+
+        item {
+            GlassCard(
+                modifier = Modifier.fillMaxWidth(),
+                borderColor = VelocityColors.ElectricBlue.copy(alpha = 0.35f)
+            ) {
+                Text("Speed Race Arena", style = MaterialTheme.typography.titleMedium)
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = "Race 1 vs 8 vs 32 vs 64 real HTTP/1.1 TCP streams against any direct URL to see your true speedup multiplier.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = VelocityColors.TextSecondary
+                )
+                Spacer(Modifier.height(10.dp))
+                androidx.compose.material3.Button(
+                    onClick = onOpenSpeedRace,
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = VelocityColors.ElectricBlue)
+                ) {
+                    Text(
+                        text = "Launch Speed Race",
+                        color = androidx.compose.ui.graphics.Color(0xFF031326),
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 12.sp
+                    )
                 }
             }
         }

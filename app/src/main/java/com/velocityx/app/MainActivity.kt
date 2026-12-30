@@ -181,6 +181,9 @@ private fun VelocityXRoot(
     var playingDownloadId by remember { mutableStateOf<String?>(null) }
     var activeShareSession by remember { mutableStateOf<com.velocityx.app.core.share.ActiveShareSession?>(null) }
     var inspectionTarget by remember { mutableStateOf<Pair<String, com.velocityx.app.core.security.FileInspectionResult>?>(null) }
+    var webCockpitUrl by remember { mutableStateOf<String?>(app.webCockpitServer.currentUrl()) }
+    var xRayReport by remember { mutableStateOf<com.velocityx.app.core.engine.UrlXRayReport?>(null) }
+    var showSpeedRaceDialog by remember { mutableStateOf(false) }
     var prefillUrl by remember { mutableStateOf("") }
     var browserLaunchUrl by remember { mutableStateOf<String?>(null) }
     var detectedClipboardUrl by remember { mutableStateOf<String?>(null) }
@@ -528,7 +531,8 @@ private fun VelocityXRoot(
                     onClearDomainProfiles = {
                         app.downloadManager.domainSpeedMemory.clearAll()
                         Toast.makeText(context, "Domain speed memory cleared", Toast.LENGTH_SHORT).show()
-                    }
+                    },
+                    onOpenSpeedRace = { showSpeedRaceDialog = true }
                 )
 
                 VelocityTab.SETTINGS -> SettingsScreen(
@@ -540,14 +544,58 @@ private fun VelocityXRoot(
                         app.downloadManager.dualNetworkBooster.resetMobileUsage()
                         Toast.makeText(context, "Boost mobile usage reset", Toast.LENGTH_SHORT).show()
                     },
+                    webCockpitUrl = webCockpitUrl,
+                    onToggleWebCockpit = {
+                        if (app.webCockpitServer.isRunning()) {
+                            app.webCockpitServer.stop()
+                            webCockpitUrl = null
+                            Toast.makeText(context, "Web Cockpit stopped", Toast.LENGTH_SHORT).show()
+                        } else {
+                            app.webCockpitServer.start(
+                                object : com.velocityx.app.core.share.WebCockpitCallbacks {
+                                    override fun getDownloads() = app.downloadManager.downloads.value
+                                    override fun onAddUrl(url: String): Boolean {
+                                        return app.downloadManager.enqueueDownload(rawUrl = url).isSuccess
+                                    }
+                                    override fun onPause(id: String) {
+                                        app.downloadManager.pauseDownload(id)
+                                    }
+                                    override fun onResume(id: String) {
+                                        app.downloadManager.resumeDownload(id)
+                                    }
+                                    override fun onFileDropped(fileName: String, savedPath: String) {
+                                        // Toast on main thread
+                                    }
+                                }
+                            ).onSuccess { url ->
+                                webCockpitUrl = url
+                                clipboard.setText(androidx.compose.ui.text.AnnotatedString(url))
+                                Toast.makeText(context, "Web Cockpit URL copied!", Toast.LENGTH_SHORT).show()
+                            }.onFailure { err ->
+                                Toast.makeText(context, err.message ?: "Failed to start Web Cockpit", Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                    },
+                    onCopyWebCockpitUrl = { url ->
+                        clipboard.setText(androidx.compose.ui.text.AnnotatedString(url))
+                        Toast.makeText(context, "Copied Web Cockpit URL", Toast.LENGTH_SHORT).show()
+                    },
                     onUpdateSettings = { transform ->
                         val prevWifi = settings.wifiOnly
+                        val prevNight = settings.nightOwlEnabled
                         app.settingsRepository.update(transform)
                         val updated = app.settingsRepository.settings.value
                         app.downloadManager.applySpeedLimit(updated.speedLimitKbps)
                         app.downloadManager.applyDualBoost(updated.dualNetworkBoost, updated.boostMobileCapMb)
                         if (prevWifi != updated.wifiOnly) {
                             DownloadRecoveryWorker.schedule(context, updated.wifiOnly)
+                        }
+                        if (prevNight != updated.nightOwlEnabled || prevWifi != updated.wifiOnly) {
+                            com.velocityx.app.core.scheduler.NightOwlWorker.schedule(
+                                context,
+                                updated.nightOwlEnabled,
+                                updated.wifiOnly
+                            )
                         }
                     },
                     onRequestNotificationPermission = {
@@ -580,26 +628,56 @@ private fun VelocityXRoot(
         AddDownloadDialog(
             initialUrl = prefillUrl,
             defaultMode = settings.defaultMode,
+            existingDownloads = downloads,
+            onRunXRay = { targetUrl ->
+                scope.launch {
+                    Toast.makeText(context, "Running Pre-Flight X-Ray...", Toast.LENGTH_SHORT).show()
+                    com.velocityx.app.core.engine.UrlXRay.inspect(
+                        url = targetUrl,
+                        client = app.downloadManager.sharedHttpClient,
+                        referenceSpeedBps = app.downloadManager.getPeakAggregateSpeedBps()
+                    ).onSuccess { report ->
+                        xRayReport = report
+                    }.onFailure { err ->
+                        Toast.makeText(context, err.message ?: "X-Ray failed", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            },
             onDismiss = { showAddDialog = false },
             onOpenInBrowser = { targetUrl ->
                 showAddDialog = false
                 browserLaunchUrl = targetUrl
                 selectedTab = VelocityTab.BROWSER
             },
-            onAdd = { url, fileName, mode, priority, sha256 ->
+            onAdd = { url, fileName, mode, priority, sha256, mirrors ->
                 showAddDialog = false
                 app.downloadManager.enqueueDownload(
                     rawUrl = url,
                     customFileName = fileName,
                     mode = mode,
                     priority = priority,
-                    expectedSha256 = sha256
+                    expectedSha256 = sha256,
+                    mirrorUrls = mirrors
                 ).onSuccess {
                     selectedTab = VelocityTab.DOWNLOADS
                 }.onFailure { err ->
                     Toast.makeText(context, err.message ?: "Failed to queue download", Toast.LENGTH_SHORT).show()
                 }
             }
+        )
+    }
+
+    xRayReport?.let { report ->
+        com.velocityx.app.ui.components.UrlXRayDialog(
+            report = report,
+            onDismiss = { xRayReport = null }
+        )
+    }
+
+    if (showSpeedRaceDialog) {
+        com.velocityx.app.ui.components.SpeedRaceDialog(
+            client = app.downloadManager.sharedHttpClient,
+            onDismiss = { showSpeedRaceDialog = false }
         )
     }
 

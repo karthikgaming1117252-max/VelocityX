@@ -319,17 +319,24 @@ fun ChunkMapVisualizer(
 fun AddDownloadDialog(
     initialUrl: String = "",
     defaultMode: EngineMode = EngineMode.TURBO,
+    existingDownloads: List<com.velocityx.app.core.model.DownloadItem> = emptyList(),
+    onRunXRay: (String) -> Unit = {},
     onDismiss: () -> Unit,
     onOpenInBrowser: (String) -> Unit = {},
-    onAdd: (url: String, fileName: String?, mode: EngineMode, priority: DownloadPriority, sha256: String?) -> Unit
+    onAdd: (url: String, fileName: String?, mode: EngineMode, priority: DownloadPriority, sha256: String?, mirrorUrls: List<String>) -> Unit
 ) {
     val clipboard = LocalClipboardManager.current
     var url by remember(initialUrl) { mutableStateOf(initialUrl) }
     var fileName by remember { mutableStateOf("") }
     var sha256 by remember { mutableStateOf("") }
+    var mirrorText by remember { mutableStateOf("") }
     var mode by remember(defaultMode) { mutableStateOf(defaultMode) }
     var priority by remember { mutableStateOf(DownloadPriority.NORMAL) }
     var error by remember { mutableStateOf<String?>(null) }
+
+    val duplicateMatch = remember(url, fileName, existingDownloads) {
+        if (url.isBlank()) null else com.velocityx.app.core.util.SmartFolderRouter.findDuplicate(existingDownloads, url, fileName)
+    }
 
     val inspection = remember(url) {
         if (url.isBlank()) null else com.velocityx.app.core.engine.MediaUrlInspector.inspect(url)
@@ -396,11 +403,27 @@ fun AddDownloadDialog(
                         fontSize = 11.sp
                     )
                 }
+                if (duplicateMatch != null) {
+                    Text(
+                        text = "Duplicate warning: \"${duplicateMatch.fileName}\" already exists (${duplicateMatch.status.name}).",
+                        color = VelocityColors.Warning,
+                        fontSize = 11.sp
+                    )
+                }
                 OutlinedTextField(
                     value = fileName,
                     onValueChange = { fileName = it },
                     label = { Text("Filename (optional)") },
                     singleLine = true,
+                    colors = fieldColors,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = mirrorText,
+                    onValueChange = { mirrorText = it },
+                    label = { Text("Mirror URLs (optional, one per line)") },
+                    minLines = 1,
+                    maxLines = 3,
                     colors = fieldColors,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -467,23 +490,35 @@ fun AddDownloadDialog(
                     Text("Open in Browser", color = Color(0xFF031326), fontWeight = FontWeight.Bold)
                 }
             } else {
-                Button(
-                    onClick = {
-                        val validUrl = SecurityUtils.validateDownloadUrl(url)
-                        if (validUrl.isFailure) {
-                            error = validUrl.exceptionOrNull()?.message ?: "Invalid URL"
-                            return@Button
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    TextButton(
+                        onClick = {
+                            val validUrl = SecurityUtils.validateDownloadUrl(url)
+                            if (validUrl.isSuccess) onRunXRay(validUrl.getOrThrow())
+                            else error = validUrl.exceptionOrNull()?.message ?: "Invalid URL"
                         }
-                        val cleanHash = sha256.trim().takeIf { it.isNotEmpty() }
-                        if (cleanHash != null && !SecurityUtils.isValidSha256(cleanHash)) {
-                            error = "SHA-256 must be 64 hex characters"
-                            return@Button
-                        }
-                        onAdd(validUrl.getOrThrow(), fileName.trim().ifBlank { null }, mode, priority, cleanHash)
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = VelocityColors.ElectricBlue)
-                ) {
-                    Text("Start Download", color = Color(0xFF031326), fontWeight = FontWeight.Bold)
+                    ) {
+                        Text("X-Ray", color = VelocityColors.ElectricBlueLight, fontWeight = FontWeight.Bold)
+                    }
+                    Button(
+                        onClick = {
+                            val validUrl = SecurityUtils.validateDownloadUrl(url)
+                            if (validUrl.isFailure) {
+                                error = validUrl.exceptionOrNull()?.message ?: "Invalid URL"
+                                return@Button
+                            }
+                            val cleanHash = sha256.trim().takeIf { it.isNotEmpty() }
+                            if (cleanHash != null && !SecurityUtils.isValidSha256(cleanHash)) {
+                                error = "SHA-256 must be 64 hex characters"
+                                return@Button
+                            }
+                            val mirrors = mirrorText.lineSequence().map { it.trim() }.filter { it.isNotEmpty() }.toList()
+                            onAdd(validUrl.getOrThrow(), fileName.trim().ifBlank { null }, mode, priority, cleanHash, mirrors)
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = VelocityColors.ElectricBlue)
+                    ) {
+                        Text("Start Download", color = Color(0xFF031326), fontWeight = FontWeight.Bold)
+                    }
                 }
             }
         },

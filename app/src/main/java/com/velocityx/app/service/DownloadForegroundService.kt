@@ -97,6 +97,12 @@ class DownloadForegroundService : Service() {
             "Velocity X • $activeCount active • ${FormatUtils.formatSpeed(speedBps)}"
         }
 
+        if (speedBps > 0L) {
+            speedSamples.add(speedBps)
+            if (speedSamples.size > 32) speedSamples.removeAt(0)
+        }
+        val sparkBitmap = renderSpeedSparkline(speedSamples)
+
         return NotificationCompat.Builder(this, CHANNEL_ACTIVE_ID)
             .setSmallIcon(R.drawable.ic_launcher)
             .setContentTitle(title)
@@ -105,11 +111,54 @@ class DownloadForegroundService : Service() {
             .setOnlyAlertOnce(true)
             .setSilent(true)
             .setColor(0xFF2E9BFF.toInt())
+            .setLargeIcon(sparkBitmap)
+            .setStyle(
+                NotificationCompat.BigPictureStyle()
+                    .bigPicture(sparkBitmap)
+                    .setSummaryText(subtitle)
+            )
             .setContentIntent(openPending)
             .setProgress(100, progressPercent.coerceIn(0, 100), progressPercent < 0)
             .addAction(0, "Pause All", pausePending)
             .build()
     }
+
+    private fun renderSpeedSparkline(samples: List<Long>): android.graphics.Bitmap {
+        val w = 360
+        val h = 96
+        val bmp = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
+        val canvas = android.graphics.Canvas(bmp)
+        canvas.drawColor(0xFF07090E.toInt())
+
+        val gridPaint = android.graphics.Paint().apply {
+            color = 0xFF1A2636.toInt()
+            strokeWidth = 1f
+        }
+        canvas.drawLine(0f, h * 0.33f, w.toFloat(), h * 0.33f, gridPaint)
+        canvas.drawLine(0f, h * 0.66f, w.toFloat(), h * 0.66f, gridPaint)
+
+        if (samples.size >= 2) {
+            val maxVal = (samples.maxOrNull() ?: 1L).coerceAtLeast(1L).toFloat()
+            val path = android.graphics.Path()
+            val stepX = w.toFloat() / (samples.size - 1).coerceAtLeast(1)
+            samples.forEachIndexed { idx, v ->
+                val x = idx * stepX
+                val y = h - 12f - ((v.toFloat() / maxVal) * (h - 24f))
+                if (idx == 0) path.moveTo(x, y) else path.lineTo(x, y)
+            }
+            val linePaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                color = 0xFF2E9BFF.toInt()
+                strokeWidth = 3.5f
+                style = android.graphics.Paint.Style.STROKE
+                strokeJoin = android.graphics.Paint.Join.ROUND
+                strokeCap = android.graphics.Paint.Cap.ROUND
+            }
+            canvas.drawPath(path, linePaint)
+        }
+        return bmp
+    }
+
+    private val speedSamples = mutableListOf<Long>()
 
     companion object {
         const val CHANNEL_ACTIVE_ID = "velocity_x_active"

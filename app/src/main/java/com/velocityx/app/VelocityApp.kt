@@ -4,8 +4,10 @@ import android.app.Application
 import com.velocityx.app.core.database.VelocityDatabase
 import com.velocityx.app.core.engine.DownloadManager
 import com.velocityx.app.core.network.NetworkMonitor
+import com.velocityx.app.core.scheduler.NightOwlWorker
 import com.velocityx.app.core.settings.SettingsRepository
 import com.velocityx.app.core.share.LocalFileShareServer
+import com.velocityx.app.core.share.WebCockpitServer
 import com.velocityx.app.service.DownloadForegroundService
 import com.velocityx.app.service.DownloadRecoveryWorker
 
@@ -20,6 +22,8 @@ class VelocityApp : Application() {
         private set
     lateinit var localFileShareServer: LocalFileShareServer
         private set
+    lateinit var webCockpitServer: WebCockpitServer
+        private set
 
     override fun onCreate() {
         super.onCreate()
@@ -28,6 +32,7 @@ class VelocityApp : Application() {
         settingsRepository = SettingsRepository(this)
         networkMonitor = NetworkMonitor(this)
         localFileShareServer = LocalFileShareServer()
+        webCockpitServer = WebCockpitServer(this)
         downloadManager = DownloadManager(
             context = this,
             database = database,
@@ -38,5 +43,6 @@ class VelocityApp : Application() {
         downloadManager.applySpeedLimit(s.speedLimitKbps)
         downloadManager.applyDualBoost(s.dualNetworkBoost, s.boostMobileCapMb)
         DownloadRecoveryWorker.schedule(this, s.wifiOnly)
+        NightOwlWorker.schedule(this, s.nightOwlEnabled, s.wifiOnly)
     }
 }

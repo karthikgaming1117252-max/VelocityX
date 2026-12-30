@@ -106,7 +106,8 @@ data class DownloadItem(
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis(),
     val completedAt: Long? = null,
-    val chunks: List<DownloadChunk> = emptyList()
+    val chunks: List<DownloadChunk> = emptyList(),
+    val mirrorUrls: List<String> = emptyList()
 ) {
     val progress: Float
         get() = if (totalBytes > 0L) {
@@ -198,7 +199,12 @@ data class AppSettings(
     val adBlockAllowlist: Set<String> = emptySet(),
     val dualNetworkBoost: Boolean = false,
     val boostMobileCapMb: Int = 500,
-    val customUserAgent: String = "VelocityX/3.1 (Android)"
+    val autoSortFolders: Boolean = true,
+    val nightOwlEnabled: Boolean = false,
+    val nightOwlStartHour: Int = 2,
+    val nightOwlEndHour: Int = 6,
+    val nightOwlLastReport: String = "",
+    val customUserAgent: String = "VelocityX/3.2 (Android)"
 )
 
 data class BrowserTab(

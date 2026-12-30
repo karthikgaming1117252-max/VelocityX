@@ -253,6 +253,9 @@ class DownloadManager(
         return maxOf(peakAggregateSpeedBps, fromItems)
     }
 
+    val sharedHttpClient: okhttp3.OkHttpClient
+        get() = httpClient
+
     fun enqueueDownload(
         rawUrl: String,
         customFileName: String? = null,
@@ -261,11 +264,16 @@ class DownloadManager(
         expectedSha256: String? = null,
         referer: String? = null,
         cookieHeader: String? = null,
-        requestUserAgent: String? = null
+        requestUserAgent: String? = null,
+        mirrorUrls: List<String> = emptyList()
     ): Result<DownloadItem> {
         val validUrl = SecurityUtils.validateDownloadUrl(rawUrl).getOrElse {
             return Result.failure(it)
         }
+        val validMirrors = mirrorUrls
+            .mapNotNull { SecurityUtils.validateDownloadUrl(it).getOrNull() }
+            .filter { it != validUrl }
+            .distinct()
         val inspection = MediaUrlInspector.inspect(validUrl)
         if (inspection.kind == UrlKind.SOCIAL_PLATFORM_PAGE) {
             return Result.failure(IllegalArgumentException(inspection.message ?: "Webpage URL cannot be downloaded directly"))
@@ -292,7 +300,8 @@ class DownloadManager(
             referer = referer,
             cookieHeader = cookieHeader, // Memory-only; never logged or written to DB
             requestUserAgent = requestUserAgent,
-            queueOrder = System.currentTimeMillis()
+            queueOrder = System.currentTimeMillis(),
+            mirrorUrls = validMirrors
         )
 
         _downloads.update { listOf(item) + it }
@@ -573,13 +582,18 @@ class DownloadManager(
                     engine.execute(item, callbacks)
                 }
 
-                // Automatically move completed file into visible "Download/Velocity X/" folder
+                // Automatically move completed file into visible "Download/Velocity X/[Category]/" folder
                 if (result.status == DownloadStatus.COMPLETED && result.publicUri.isNullOrBlank()) {
+                    val sub = com.velocityx.app.core.util.SmartFolderRouter.categorySubfolder(
+                        fileName = result.fileName,
+                        enabled = settingsRepository.settings.value.autoSortFolders
+                    )
                     val exportedUri = com.velocityx.app.core.util.DeviceStorageManager.exportToVelocityFolder(
                         context = context,
                         sourceFile = File(result.savePath),
                         displayName = result.fileName,
-                        mimeType = result.mimeType
+                        mimeType = result.mimeType,
+                        subFolder = sub
                     )
                     if (!exportedUri.isNullOrBlank()) {
                         val updated = result.copy(

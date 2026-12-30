@@ -30,18 +30,25 @@ object DeviceStorageManager {
         context: Context,
         sourceFile: File,
         displayName: String,
-        mimeType: String
+        mimeType: String,
+        subFolder: String = ""
     ): String? {
         if (!sourceFile.exists() || sourceFile.length() <= 0L) return null
         val resolver = context.contentResolver
         val safeMime = mimeType.substringBefore(';').trim().ifBlank { "application/octet-stream" }
+        val cleanSub = subFolder.trim().trim('/')
+        val relativePath = if (cleanSub.isEmpty()) {
+            RELATIVE_PATH_VALUE
+        } else {
+            "${Environment.DIRECTORY_DOWNLOADS}/$FOLDER_NAME/$cleanSub/"
+        }
 
         return runCatching {
             val values = ContentValues().apply {
                 put(MediaStore.Downloads.DISPLAY_NAME, displayName)
                 put(MediaStore.Downloads.MIME_TYPE, safeMime)
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                    put(MediaStore.Downloads.RELATIVE_PATH, RELATIVE_PATH_VALUE)
+                    put(MediaStore.Downloads.RELATIVE_PATH, relativePath)
                     put(MediaStore.Downloads.IS_PENDING, 1)
                 }
             }
