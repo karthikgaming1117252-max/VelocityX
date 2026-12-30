@@ -28,7 +28,11 @@ class TelegramBotStore(context: Context) {
             apiBaseUrl = prefs.getString("api_base_url", TelegramBotConfig.DEFAULT_API_BASE_URL)
                 ?.ifBlank { TelegramBotConfig.DEFAULT_API_BASE_URL }
                 ?: TelegramBotConfig.DEFAULT_API_BASE_URL,
-            lastUpdateOffset = prefs.getLong("last_update_offset", 0L)
+            lastUpdateOffset = prefs.getLong("last_update_offset", 0L),
+            bridgeUrl = prefs.getString("bridge_url", "") ?: "",
+            deviceToken = prefs.getString("device_token", "") ?: "",
+            linkedUsername = prefs.getString("linked_username", "") ?: "",
+            linkedFirstName = prefs.getString("linked_first_name", "") ?: ""
         )
     }
 
@@ -39,10 +43,13 @@ class TelegramBotStore(context: Context) {
                 botToken = it.botToken.trim(),
                 allowedUserId = it.allowedUserId.trim(),
                 apiBaseUrl = it.apiBaseUrl.trim().trimEnd('/')
-                    .ifBlank { TelegramBotConfig.DEFAULT_API_BASE_URL }
+                    .ifBlank { TelegramBotConfig.DEFAULT_API_BASE_URL },
+                bridgeUrl = it.bridgeUrl.trim().trimEnd('/'),
+                deviceToken = it.deviceToken.trim(),
+                linkedUsername = it.linkedUsername.trim(),
+                linkedFirstName = it.linkedFirstName.trim()
             )
         }
-        // Reset offset when switching bot token or server URL so the new bot fetches cleanly
         val offset = if (prev.botToken != next.botToken || prev.apiBaseUrl != next.apiBaseUrl) {
             0L
         } else {
@@ -54,8 +61,17 @@ class TelegramBotStore(context: Context) {
             .putString("allowed_user_id", finalConfig.allowedUserId)
             .putString("api_base_url", finalConfig.apiBaseUrl)
             .putLong("last_update_offset", finalConfig.lastUpdateOffset)
+            .putString("bridge_url", finalConfig.bridgeUrl)
+            .putString("device_token", finalConfig.deviceToken)
+            .putString("linked_username", finalConfig.linkedUsername)
+            .putString("linked_first_name", finalConfig.linkedFirstName)
             .apply()
         _config.value = finalConfig
+    }
+
+    fun replaceInbox(items: List<TelegramInboxItem>) {
+        _inbox.value = items.take(150)
+        saveInbox(_inbox.value)
     }
 
     fun appendItems(newItems: List<TelegramInboxItem>, nextOffset: Long) {

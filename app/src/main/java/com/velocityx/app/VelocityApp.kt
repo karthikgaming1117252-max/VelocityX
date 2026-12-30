@@ -23,6 +23,8 @@ class VelocityApp : Application() {
         private set
     lateinit var telegramBotClient: TelegramBotClient
         private set
+    lateinit var cloudBridgeClient: com.velocityx.app.core.telegram.CloudBridgeClient
+        private set
 
     override fun onCreate() {
         super.onCreate()
@@ -32,6 +34,7 @@ class VelocityApp : Application() {
         networkMonitor = NetworkMonitor(this)
         telegramBotStore = TelegramBotStore(this)
         telegramBotClient = TelegramBotClient()
+        cloudBridgeClient = com.velocityx.app.core.telegram.CloudBridgeClient()
         downloadManager = DownloadManager(
             context = this,
             database = database,

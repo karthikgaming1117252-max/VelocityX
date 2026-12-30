@@ -240,6 +240,62 @@ private fun VelocityXRoot(
                 .background(VelocityColors.Background)
                 .padding(innerPadding)
         ) {
+            val startBridgePairing: () -> Unit = {
+                val bridge = app.telegramBotStore.config.value.bridgeUrl
+                scope.launch {
+                    isBotSyncing = true
+                    telegramStatusMessage = "Starting Telegram pairing..."
+                    app.cloudBridgeClient.startPairing(bridge)
+                        .onSuccess { res ->
+                            app.telegramBotStore.updateConfig {
+                                it.copy(deviceToken = res.deviceToken)
+                            }
+                            telegramStatusMessage = "Tap Start in @${res.botUsername}, then tap 'I Pressed Start'."
+                            runCatching {
+                                val tgIntent = Intent(Intent.ACTION_VIEW, android.net.Uri.parse(res.deepLink))
+                                context.startActivity(tgIntent)
+                            }.onFailure {
+                                Toast.makeText(context, "Open Telegram: ${res.deepLink}", Toast.LENGTH_LONG).show()
+                            }
+                        }
+                        .onFailure { err ->
+                            telegramStatusMessage = err.message ?: "Could not reach Cloud Bridge server"
+                        }
+                    isBotSyncing = false
+                }
+            }
+
+            val checkBridgePairing: () -> Unit = {
+                val cfg = app.telegramBotStore.config.value
+                if (cfg.bridgeUrl.isNotBlank() && cfg.deviceToken.isNotBlank()) {
+                    scope.launch {
+                        isBotSyncing = true
+                        telegramStatusMessage = "Checking pairing status..."
+                        app.cloudBridgeClient.checkPairStatus(cfg.bridgeUrl, cfg.deviceToken)
+                            .onSuccess { status ->
+                                if (status.linked) {
+                                    app.telegramBotStore.updateConfig {
+                                        it.copy(
+                                            linkedUsername = status.telegramUsername,
+                                            linkedFirstName = status.telegramFirstName
+                                        )
+                                    }
+                                    telegramStatusMessage = "Connected as ${status.telegramUsername.ifBlank { status.telegramFirstName }}!"
+                                    // Immediately sync inbox once linked
+                                    app.cloudBridgeClient.fetchInbox(cfg.bridgeUrl, cfg.deviceToken)
+                                        .onSuccess { list -> app.telegramBotStore.replaceInbox(list) }
+                                } else {
+                                    telegramStatusMessage = "Not linked yet — tap Start inside Telegram first."
+                                }
+                            }
+                            .onFailure { err ->
+                                telegramStatusMessage = err.message ?: "Failed to verify pairing"
+                            }
+                        isBotSyncing = false
+                    }
+                }
+            }
+
             val playingItem = playingDownloadId?.let { id -> downloads.firstOrNull { it.id == id } }
             if (playingItem != null) {
                 com.velocityx.app.ui.screens.VideoPlayerScreen(
@@ -254,22 +310,40 @@ private fun VelocityXRoot(
                     isSyncing = isBotSyncing,
                     statusMessage = telegramStatusMessage,
                     onBack = { showBotInbox = false },
+                    onConnectBridge = startBridgePairing,
+                    onCheckBridgePair = checkBridgePairing,
                     onRefresh = {
                         scope.launch {
                             isBotSyncing = true
-                            telegramStatusMessage = "Checking Telegram bot..."
-                            app.telegramBotClient.fetchUpdates(telegramConfig)
-                                .onSuccess { res ->
-                                    app.telegramBotStore.appendItems(res.items, res.nextOffset)
-                                    telegramStatusMessage = if (res.items.isNotEmpty()) {
-                                        "Received ${res.items.size} new item(s)"
-                                    } else {
-                                        "Up to date — no new messages"
+                            if (telegramConfig.isBridgeLinked) {
+                                telegramStatusMessage = "Syncing Velocity X Cloud Bridge..."
+                                app.cloudBridgeClient.fetchInbox(telegramConfig.bridgeUrl, telegramConfig.deviceToken)
+                                    .onSuccess { items ->
+                                        app.telegramBotStore.replaceInbox(items)
+                                        telegramStatusMessage = if (items.isNotEmpty()) {
+                                            "Synced ${items.size} item(s)"
+                                        } else {
+                                            "Up to date — send a file or link to your bot"
+                                        }
                                     }
-                                }
-                                .onFailure { err ->
-                                    telegramStatusMessage = err.message ?: "Sync failed"
-                                }
+                                    .onFailure { err ->
+                                        telegramStatusMessage = err.message ?: "Bridge sync failed"
+                                    }
+                            } else {
+                                telegramStatusMessage = "Checking Telegram bot..."
+                                app.telegramBotClient.fetchUpdates(telegramConfig)
+                                    .onSuccess { res ->
+                                        app.telegramBotStore.appendItems(res.items, res.nextOffset)
+                                        telegramStatusMessage = if (res.items.isNotEmpty()) {
+                                            "Received ${res.items.size} new item(s)"
+                                        } else {
+                                            "Up to date — no new messages"
+                                        }
+                                    }
+                                    .onFailure { err ->
+                                        telegramStatusMessage = err.message ?: "Sync failed"
+                                    }
+                            }
                             isBotSyncing = false
                         }
                     },
@@ -316,7 +390,33 @@ private fun VelocityXRoot(
                                 }
                         }
                     },
-                    onDismissItem = { app.telegramBotStore.removeItem(it) }
+                    onWatchItem = { inboxItem ->
+                        val url = inboxItem.directUrl
+                        if (!url.isNullOrBlank()) {
+                            app.downloadManager.enqueueDownload(
+                                rawUrl = url,
+                                customFileName = inboxItem.fileName,
+                                mode = com.velocityx.app.core.model.EngineMode.TURBO
+                            ).onSuccess { enqueued ->
+                                showBotInbox = false
+                                playingDownloadId = enqueued.id
+                            }.onFailure { err ->
+                                Toast.makeText(context, err.message ?: "Unable to play stream", Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                    },
+                    onDismissItem = { itemId ->
+                        app.telegramBotStore.removeItem(itemId)
+                        if (telegramConfig.isBridgeLinked) {
+                            scope.launch {
+                                app.cloudBridgeClient.deleteItem(
+                                    telegramConfig.bridgeUrl,
+                                    telegramConfig.deviceToken,
+                                    itemId
+                                )
+                            }
+                        }
+                    }
                 )
             } else when (selectedTab) {
                 VelocityTab.HOME -> HomeScreen(
@@ -436,6 +536,20 @@ private fun VelocityXRoot(
                     downloadPath = com.velocityx.app.core.util.DeviceStorageManager.folderDisplayPath(),
                     telegramConfig = telegramConfig,
                     telegramStatusMessage = telegramStatusMessage,
+                    onSaveBridgeUrl = { url ->
+                        app.telegramBotStore.updateConfig { it.copy(bridgeUrl = url) }
+                    },
+                    onConnectBridge = {
+                        showBotInbox = true
+                        startBridgePairing()
+                    },
+                    onUnlinkBridge = {
+                        app.telegramBotStore.updateConfig {
+                            it.copy(deviceToken = "", linkedUsername = "", linkedFirstName = "")
+                        }
+                        app.telegramBotStore.clearInbox()
+                        telegramStatusMessage = "Telegram account unlinked"
+                    },
                     onSaveTelegramConfig = { token, userId, apiUrl ->
                         app.telegramBotStore.updateConfig {
                             it.copy(

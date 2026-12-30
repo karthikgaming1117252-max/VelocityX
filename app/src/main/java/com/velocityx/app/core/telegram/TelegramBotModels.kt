@@ -11,10 +11,21 @@ data class TelegramBotConfig(
     val botToken: String = "",
     val allowedUserId: String = "",
     val apiBaseUrl: String = DEFAULT_API_BASE_URL,
-    val lastUpdateOffset: Long = 0L
+    val lastUpdateOffset: Long = 0L,
+    val bridgeUrl: String = "",
+    val deviceToken: String = "",
+    val linkedUsername: String = "",
+    val linkedFirstName: String = ""
 ) {
+    val isBridgeConfigured: Boolean
+        get() = bridgeUrl.isNotBlank()
+
+    val isBridgeLinked: Boolean
+        get() = bridgeUrl.isNotBlank() && deviceToken.isNotBlank() &&
+            (linkedUsername.isNotBlank() || linkedFirstName.isNotBlank())
+
     val isConfigured: Boolean
-        get() = botToken.isNotBlank()
+        get() = isBridgeConfigured || botToken.isNotBlank()
 
     val isUsingStandardApi: Boolean
         get() = apiBaseUrl.trimEnd('/').equals(DEFAULT_API_BASE_URL, ignoreCase = true)

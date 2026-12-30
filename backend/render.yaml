@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: velocityx-cloud-bridge
+    runtime: node
+    plan: free
+    rootDir: backend
+    buildCommand: npm run check
+    startCommand: npm start
+    envVars:
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
+      - key: TELEGRAM_BOT_USERNAME
+        sync: false
+      - key: TELEGRAM_WEBHOOK_SECRET
+        generateValue: true
+      - key: TELEGRAM_API_BASE_URL
+        value: https://api.telegram.org
+      - key: PUBLIC_BASE_URL
+        sync: false

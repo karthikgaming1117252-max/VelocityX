@@ -1,0 +1,13 @@
+{
+  "name": "velocityx-cloud-bridge",
+  "version": "1.0.0",
+  "description": "Multi-user Telegram Bot -> Velocity X high-speed bridge server (keeps bot token secret on server, per-user pairing & inbox, HTTP Range streaming)",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "check": "node --check server.js"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}
